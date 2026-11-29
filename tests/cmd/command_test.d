@@ -58,6 +58,19 @@ unittest {
 
 unittest {
     auto program = new Program("app");
+    auto a = new Command("a");
+    auto b = new Command("b");
+    a.add(b);
+    program.add(a);
+    expect(a.chain.length).to.equal(2);
+    expect(b.chain.length).to.equal(3);
+    expect(b.chain[0] is program).to.equal(true);
+    expect(b.chain[1] is a).to.equal(true);
+    expect(b.chain[2] is b).to.equal(true);
+}
+
+unittest {
+    auto program = new Program("app");
     auto child = new Command("child");
     program.add(child);
     expect({ program.add(child); }).to.throwException!AssertError;

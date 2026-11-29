@@ -119,6 +119,12 @@ public class Command {
         return null;
     }
 
+    private void link(Command[] parent) @safe {
+        chain = parent ~ this;
+        foreach (cmd; subcommands)
+            cmd.link(chain);
+    }
+
     /**
      * Adds a subcommand.
      *
@@ -130,7 +136,7 @@ public class Command {
         assert(cmd.chain is null, "Subcommand already has a command chain");
         assert(arguments.empty(), "Cannot add subcommands to a command that has arguments");
         assert(findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists");
-        cmd.chain = this.chain ~ cmd;
+        cmd.link(this.chain);
         subcommands ~= cmd;
         return this;
     }
