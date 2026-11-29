@@ -99,3 +99,10 @@ unittest {
 unittest {
     expect(BashCompletion.generate(completionProgram())).to.not.contain("kind=dynamic");
 }
+
+unittest {
+    auto script = BashCompletion.generate(new TestProgram("app").command(new TestCommand("remove").aliases("rm").argument("<name:a|b>", "Name")));
+    expect(script).to.contain("subs='remove rm'");
+    expect(script).to.contain("'remove')\n");
+    expect(script).to.contain("'rm')\n");
+}

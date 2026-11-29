@@ -244,6 +244,16 @@ void main(string[] args)
 
 Commands can be nested endlessly.
 
+### Aliases
+
+Use `aliases()` to give a command alternative names:
+
+```d
+new Command("remove").aliases("rm", "uninstall")
+```
+
+Aliases must be set before the command is added to its parent.
+
 ## Custom Command Classes
 
 Create modular command implementations by extending [`Command`](https://modpm.github.io/cmd/cmd.command.Command.html) (or [`Program`](https://modpm.github.io/cmd/cmd.program.Program.html)):

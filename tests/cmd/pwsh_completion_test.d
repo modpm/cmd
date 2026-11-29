@@ -109,3 +109,9 @@ unittest {
 unittest {
     expect(PwshCompletion.generate(completionProgram())).to.not.contain("@('dynamic'");
 }
+
+unittest {
+    auto script = PwshCompletion.generate(new TestProgram("app").command(new TestCommand("remove").aliases("rm").argument("<name:a|b>", "Name")));
+    expect(script).to.contain("    'remove' = @{\n");
+    expect(script).to.contain("    'rm' = @{\n");
+}

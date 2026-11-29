@@ -113,3 +113,9 @@ unittest {
 unittest {
     expect(ZshCompletion.generate(completionProgram())).to.not.contain("_suggest");
 }
+
+unittest {
+    auto script = ZshCompletion.generate(new TestProgram("app").command(new TestCommand("remove").aliases("rm").argument("<name:a|b>", "Name")));
+    expect(script).to.contain("remove) _app_1 ;;");
+    expect(script).to.contain("rm) _app_1 ;;");
+}

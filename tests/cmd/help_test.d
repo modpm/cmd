@@ -395,3 +395,17 @@ unittest {
     expect(output).to.not.contain("\x1B[90m");
     expect(output).to.contain("\x1B[1mUsage:\x1B[0m");
 }
+
+unittest {
+    Program program = new TestProgram("app")
+        .command(new TestCommand("remove").aliases("rm", "uninstall").description("Remove"));
+    expect(helpOf(program).stripAnsi()).to.contain("  remove, rm, uninstall  Remove\n");
+}
+
+unittest {
+    Program program = new TestProgram("app")
+        .command(new TestCommand("remove").aliases("rm"));
+    auto failure = collectCliExit({ runArgs(program, "rmm"); });
+    expect(failure).to.not.beNull;
+    expect(failure.msg).to.equal("unknown command 'rmm', did you mean 'rm'?");
+}

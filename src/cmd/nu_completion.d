@@ -127,7 +127,8 @@ package final class NuCompletion {
             externs.put("    export extern " ~ quote(path) ~ " [\n" ~ params.join("\n") ~ "\n    ]\n\n");
 
             foreach (sub; cmd.subcommands)
-                visit(sub, path ~ " " ~ sub.name());
+                foreach (name; sub.names())
+                    visit(sub, path ~ " " ~ name);
         }
 
         visit(program, program.name());

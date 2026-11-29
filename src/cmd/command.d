@@ -21,6 +21,7 @@ import cmd.value_type;
 /** Represents a command-line command. */
 public class Command {
     private const string nameStr;
+    private string[] aliasList;
     private string descriptionStr;
     package Flag[] flags;
     package Option[] options;
@@ -51,6 +52,23 @@ public class Command {
         return this.nameStr;
     }
 
+    /**
+     * Sets alternative names for the command.
+     *
+     * Throws:
+     *   AssertError if an alias is empty or the command has already been added to a parent command.
+     */
+    public Command aliases(string[] aliasNames...) @safe {
+        assert(chain is null, "Aliases must be set before the command is added to a parent command");
+        assert(aliasNames.all!(n => !n.empty()), "Command alias must be non-empty");
+        this.aliasList = aliasNames.dup;
+        return this;
+    }
+
+    package string[] names() const nothrow @safe {
+        return [nameStr] ~ aliasList;
+    }
+
     /** Sets the description of the command */
     public Command description(string description) nothrow @safe {
         this.descriptionStr = description;
@@ -78,9 +96,9 @@ public class Command {
      *   The first `Command` matching the specified name, or `null` if no match is found.
      */
     public const(Command) findCommand(string name, const(Command) root = null) const nothrow @safe {
-        if (root !is null && root.name() == name) return root;
+        if (root !is null && root.names().canFind(name)) return root;
         foreach (cmd; root is null ? subcommands : root.subcommands) {
-            if (cmd.name() == name) return cmd;
+            if (cmd.names().canFind(name)) return cmd;
             if (root !is null) {
                 const Command found = findCommand(name, cmd);
                 if (found !is null) return found;
@@ -129,7 +147,8 @@ public class Command {
     public Command add(Command cmd) @safe {
         assert(cmd.chain is null, "Subcommand already has a command chain");
         assert(arguments.empty(), "Cannot add subcommands to a command that has arguments");
-        assert(findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists");
+        foreach (name; cmd.names())
+            assert(findCommand(name) is null, "Command '" ~ name ~ "' already exists");
         cmd.chain = this.chain ~ cmd;
         subcommands ~= cmd;
         return this;
@@ -336,7 +355,7 @@ public class Command {
 
             foreach (cmd; (cast(Command[]) subcommands).dup.sort!((a, b) {
                 return a.name() < b.name();
-            })) s.add(cmd.name(), cmd.description());
+            })) s.add(cmd.names().join(", "), cmd.description());
         }
 
         if (arguments !is null) {
@@ -386,7 +405,7 @@ public class Command {
             if (index >= 0) {
                 const(Command) cmd = findCommand(args[index]);
                 if (cmd is null)
-                    error("unknown command '" ~ args[index] ~ "'" ~ didYouMean(args[index], subcommands.map!(c => c.name()).array()), 2);
+                    error("unknown command '" ~ args[index] ~ "'" ~ didYouMean(args[index], subcommands.map!(c => c.names()).join()), 2);
                 return cmd.parse(args[0..index] ~ args[index + 1..$], program);
             }
         }

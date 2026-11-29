@@ -62,8 +62,10 @@ package final class PwshCompletion {
             string[string] subs;
             string[] subOrder;
             foreach (sub; cmd.subcommands) {
-                subOrder ~= sub.name();
-                subs[sub.name()] = sub.description();
+                foreach (name; sub.names()) {
+                    subOrder ~= name;
+                    subs[name] = sub.description();
+                }
             }
 
             string[] flagEntries;
@@ -112,7 +114,8 @@ package final class PwshCompletion {
             }
 
             foreach (sub; cmd.subcommands)
-                visit(sub, path.empty() ? sub.name() : path ~ " " ~ sub.name());
+                foreach (name; sub.names())
+                    visit(sub, path.empty() ? name : path ~ " " ~ name);
         }
 
         visit(program, "");

@@ -124,3 +124,9 @@ unittest {
 unittest {
     expect(NuCompletion.generate(completionProgram())).to.not.contain("suggest");
 }
+
+unittest {
+    auto script = NuCompletion.generate(new TestProgram("app").command(new TestCommand("remove").aliases("rm").argument("<name:a|b>", "Name")));
+    expect(script).to.contain("export extern \"app remove\" [\n");
+    expect(script).to.contain("export extern \"app rm\" [\n");
+}

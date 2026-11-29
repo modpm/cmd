@@ -115,3 +115,10 @@ unittest {
 unittest {
     expect(FishCompletion.generate(completionProgram())).to.not.contain("dynamic '");
 }
+
+unittest {
+    auto script = FishCompletion.generate(new TestProgram("app").command(new TestCommand("remove").aliases("rm").argument("<name:a|b>", "Name")));
+    expect(script).to.contain("s 'remove'");
+    expect(script).to.contain("s 'rm'");
+    expect(script).to.contain("case 'rm'\n");
+}

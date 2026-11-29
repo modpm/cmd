@@ -308,3 +308,24 @@ unittest {
     expect(program.arguments[0].complete("")).to.equal(["alpha"]);
     expect(program.arguments[1].defaultValue).to.equal("1.0");
 }
+
+unittest {
+    auto remove = new TestCommand("remove").aliases("rm", "uninstall").action((args) => 7);
+    Program program = new TestProgram("app").command(remove);
+    expect(program.findCommand("remove") is remove).to.equal(true);
+    expect(program.findCommand("rm") is remove).to.equal(true);
+    expect(program.findCommand("uninstall") is remove).to.equal(true);
+    expect(program.findCommand("other") is null).to.equal(true);
+    expect(runArgs(program, "remove")).to.equal(7);
+    expect(runArgs(program, "rm")).to.equal(7);
+    expect(runArgs(program, "uninstall")).to.equal(7);
+}
+
+unittest {
+    Program program = new TestProgram("app").command(new TestCommand("remove").aliases("rm"));
+    expect({ program.add(new TestCommand("rm")); }).to.throwException!AssertError;
+    expect({ program.add(new TestCommand("other").aliases("remove")); }).to.throwException!AssertError;
+    expect({ program.add(new TestCommand("other").aliases("rm")); }).to.throwException!AssertError;
+    expect({ new TestCommand("remove").aliases(""); }).to.throwException!AssertError;
+    expect({ program.findCommand("rm").aliases("x"); }).to.throwException!AssertError;
+}

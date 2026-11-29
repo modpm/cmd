@@ -74,7 +74,7 @@ package final class BashCompletion {
 
             load.put(
                 "        " ~ quote(path) ~ ")\n"
-                ~ "            subs=" ~ quote(cmd.subcommands.map!(c => c.name()).join(" ")) ~ "\n"
+                ~ "            subs=" ~ quote(cmd.subcommands.map!(c => c.names().join(" ")).join(" ")) ~ "\n"
                 ~ "            flags=" ~ quote(flagNames.join(" ")) ~ "\n"
                 ~ "            opts=" ~ quote(optionNames.join(" ")) ~ "\n"
                 ~ "            ;;\n"
@@ -102,7 +102,8 @@ package final class BashCompletion {
             }
 
             foreach (sub; cmd.subcommands)
-                visit(sub, path.empty() ? sub.name() : path ~ " " ~ sub.name());
+                foreach (name; sub.names())
+                    visit(sub, path.empty() ? name : path ~ " " ~ name);
         }
 
         visit(program, "");

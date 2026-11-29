@@ -65,7 +65,8 @@ package final class FishCompletion {
         void visit(const(Command) cmd, string path) {
             string[] lines;
             foreach (sub; cmd.subcommands)
-                lines ~= entry("s", sub.name(), sub.description());
+                foreach (name; sub.names())
+                    lines ~= entry("s", name, sub.description());
 
             bool[string] seen;
             void addFlag(string kind, const(Flag) flag) {
@@ -109,7 +110,8 @@ package final class FishCompletion {
             }
 
             foreach (sub; cmd.subcommands)
-                visit(sub, path.empty() ? sub.name() : path ~ " " ~ sub.name());
+                foreach (name; sub.names())
+                    visit(sub, path.empty() ? name : path ~ " " ~ name);
         }
 
         visit(program, "");

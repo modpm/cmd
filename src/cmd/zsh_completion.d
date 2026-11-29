@@ -106,9 +106,11 @@ package final class ZshCompletion {
             string[] listing;
             foreach (sub; cmd.subcommands) {
                 const subName = visit(sub, false, path.empty() ? sub.name() : path ~ " " ~ sub.name());
-                const entry = sub.name().replace("\\", "\\\\").replace(":", "\\:");
-                listing ~= quote(sub.description().empty() ? entry : entry ~ ":" ~ sub.description());
-                dispatch ~= sub.name() ~ ") " ~ subName ~ " ;;";
+                foreach (name; sub.names()) {
+                    const entry = name.replace("\\", "\\\\").replace(":", "\\:");
+                    listing ~= quote(sub.description().empty() ? entry : entry ~ ":" ~ sub.description());
+                    dispatch ~= name ~ ") " ~ subName ~ " ;;";
+                }
             }
 
             if (!cmd.subcommands.empty()) {
