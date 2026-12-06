@@ -15,7 +15,7 @@ import cmd.test_support;
 unittest {
     Program program = new TestProgram("app");
     expect(program.usage()).to.equal("app");
-    expect(program.usage(true)).to.equal("app");
+    expect(program.usage!true()).to.equal("app");
 }
 
 unittest {
@@ -24,7 +24,7 @@ unittest {
         .argument("[output]", "d")
         .argument("[files...]", "d");
     expect(program.usage()).to.equal("app <input> [output] [files...]");
-    expect(program.usage(true).stripAnsi()).to.equal("app <input> [output] [files...]");
+    expect(program.usage!true().stripAnsi()).to.equal("app <input> [output] [files...]");
 }
 
 unittest {
@@ -90,7 +90,7 @@ unittest {
     auto sub = new TestCommand("sub");
     program.add(sub);
     expect(sub.usage()).to.equal("app sub");
-    expect(sub.usage(true)).to.equal("app sub");
+    expect(sub.usage!true()).to.equal("app sub");
 }
 
 unittest {

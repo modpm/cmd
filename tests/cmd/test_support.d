@@ -19,7 +19,7 @@ import cmd.program;
 class CliExit : Exception {
     public int status;
 
-    public this(int status, string msg) {
+    public this(int status, string msg) @safe {
         super(msg);
         this.status = status;
     }
@@ -66,7 +66,11 @@ ParsedArgs parseOk(const Program program, string[] args...) {
     return program.parse(["prog"] ~ args);
 }
 
-void assertFails(string file = __FILE__, size_t line = __LINE__)(const Program program, string message, string[] args...) {
+void assertFails(string file = __FILE__, size_t line = __LINE__)(
+    const Program program,
+    string message,
+    string[] args...
+) {
     auto failure = cast(CliExit) expect({ program.parse(["prog"] ~ args); }, file, line)
         .to.throwException!CliExit.thrown;
     expect(failure.status, file, line).to.equal(2);

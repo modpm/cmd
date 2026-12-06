@@ -76,20 +76,20 @@ unittest {
     expect(Argument.fromString("[output]", "d").formattedName()).to.equal("[output]");
     expect(Argument.fromString("<files...>", "d").formattedName()).to.equal("<files...>");
     expect(Argument.fromString("[files...]", "d").formattedName()).to.equal("[files...]");
-    expect(Argument.fromString("<input>", "d").formattedName(false)).to.equal("<input>");
+    expect(Argument.fromString("<input>", "d").formattedName!false()).to.equal("<input>");
 }
 
 unittest {
-    auto required = Argument.fromString("<input>", "d").formattedName(true);
+    auto required = Argument.fromString("<input>", "d").formattedName!true();
     expect(required.stripAnsi()).to.equal("<input>");
 
-    auto optional = Argument.fromString("[output]", "d").formattedName(true);
+    auto optional = Argument.fromString("[output]", "d").formattedName!true();
     expect(optional.stripAnsi()).to.equal("[output]");
 
-    auto variadic = Argument.fromString("<files...>", "d").formattedName(true);
+    auto variadic = Argument.fromString("<files...>", "d").formattedName!true();
     expect(variadic.stripAnsi()).to.equal("<files...>");
 
-    auto optionalVariadic = Argument.fromString("[files...]", "d").formattedName(true);
+    auto optionalVariadic = Argument.fromString("[files...]", "d").formattedName!true();
     expect(optionalVariadic.stripAnsi()).to.equal("[files...]");
 }
 
@@ -166,9 +166,9 @@ unittest {
 }
 
 unittest {
-    expect(Argument.fromString("<count:int>", "d").formattedName(true).stripAnsi()).to.equal("<count>");
-    expect(Argument.fromString("[ids:int...]", "d").formattedName(true).stripAnsi()).to.equal("[ids...]");
-    expect(Argument.fromString("<format:json|yaml>", "d").formattedName(true).stripAnsi()).to.equal("<json|yaml>");
+    expect(Argument.fromString("<count:int>", "d").formattedName!true().stripAnsi()).to.equal("<count>");
+    expect(Argument.fromString("[ids:int...]", "d").formattedName!true().stripAnsi()).to.equal("[ids...]");
+    expect(Argument.fromString("<format:json|yaml>", "d").formattedName!true().stripAnsi()).to.equal("<json|yaml>");
 }
 
 unittest {

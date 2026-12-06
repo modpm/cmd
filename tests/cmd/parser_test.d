@@ -1,7 +1,7 @@
 module cmd.parser_test;
 
+import core.exception : AssertError;
 import std.exception : collectException;
-
 import std.process : environment;
 
 import fluent.asserts;
@@ -189,7 +189,7 @@ unittest {
     expect(absent.optionList("port")).to.equal(["8080"]);
     expect(absent.hasOption("config")).to.equal(false);
     expect(absent.hasOption("c")).to.equal(false);
-    auto missing = collectException(absent.option("config"));
+    auto missing = collectException!AssertError(absent.option("config"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Option 'config' not found");
 }
@@ -228,7 +228,7 @@ unittest {
     auto onlyRequired = parseOk(program, "in");
     expect(onlyRequired.argument("input")).to.equal("in");
     expect(onlyRequired.hasArgument("output")).to.equal(false);
-    auto missing = collectException(onlyRequired.argument("output"));
+    auto missing = collectException!AssertError(onlyRequired.argument("output"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Argument 'output' not found");
 }
@@ -291,7 +291,7 @@ unittest {
     expect(many.argumentList("files")).to.equal(["a", "b"]);
     auto none = parseOk(program);
     expect(none.hasArgument("files")).to.equal(false);
-    auto missing = collectException(none.argumentList("files"));
+    auto missing = collectException!AssertError(none.argumentList("files"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Argument 'files' not found");
 }
@@ -381,13 +381,41 @@ unittest {
 }
 
 unittest {
+    auto sub = new TestCommand("sub").option("-t, --target <name>", "Target");
+    Program program = new TestProgram("app").command(sub);
+
+    foreach (args; [["sub", "--target", "x"], ["--target=x", "sub"]]) {
+        auto parsed = parseOk(program, args);
+        expect(parsed.command is sub).to.equal(true);
+        expect(parsed.option("target")).to.equal("x");
+    }
+
+    assertFails(program, "unknown option '--target' for command 'app'", "--target", "x", "sub");
+    assertFails(program, "unknown option '-t' for command 'app'", "-t", "x", "sub");
+}
+
+unittest {
     auto sub = new TestCommand("sub").argument("<x>", "d");
     Program program = new TestProgram("app").command(sub);
     assertFails(program, "unknown command 'nope'", "nope");
-    assertFails(program, "unknown command 'nope'", "--flag", "nope");
+    assertFails(program, "unknown option '--flag' for command 'app'", "--flag", "nope");
     assertFails(program, "unknown command 'sub2', did you mean 'sub'?", "sub2", "x");
     assertFails(program, "missing required argument 'x'", "sub");
     assertFails(program, "unexpected argument 'b'", "sub", "a", "b");
+}
+
+unittest {
+    Program program = new TestProgram("app")
+        .option("-v, --verbose", "d")
+        .helpOption("-h, --help", "d")
+        .command(new TestCommand("sub"));
+    assertFails(program, "unknown command 'nope'", "--verbose", "nope");
+    assertFails(program, "unknown command 'nope'", "-vv", "nope");
+    assertFails(program, "unknown command 'nope'", "--help", "nope");
+    assertFails(program, "unknown option '-z' for command 'app'", "-vz", "nope");
+    assertFails(program, "unknown option '--verbos' for command 'app', did you mean '--verbose'?", "--verbos", "nope");
+    assertFails(program, "unknown option '--flag' for command 'app'", "--flag=x", "nope");
+    assertFails(program, "unknown command '-x'", "--", "-x");
 }
 
 unittest {
@@ -440,6 +468,7 @@ unittest {
     expect(parsed.command is leaf).to.equal(true);
     expect(parsed.hasFlag("leaf-flag")).to.equal(true);
     assertFails(program, "unknown option '--deep'", "mid", "leaf", "--deep");
+    assertFails(program, "unknown option '--leaf-flag' for command 'app mid'", "mid", "--leaf-flag", "x", "leaf");
 }
 
 unittest {

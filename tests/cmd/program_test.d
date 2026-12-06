@@ -4,6 +4,7 @@ import core.exception : AssertError;
 
 import fluent.asserts;
 
+import cmd.command;
 import cmd.flag;
 import cmd.program;
 import cmd.test_support;
@@ -35,4 +36,81 @@ unittest {
     expect(none.hasFlag("verbose")).to.equal(false);
 
     expect(parseOk(program, "-v").hasFlag("verbose")).to.equal(true);
+}
+
+unittest {
+    auto program = new Program("app").helpOption("--help", "d");
+    expect({ program.helpOption("--assist", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("--version", "d");
+    expect({ program.versionOption("--release", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").option("--help", "d");
+    expect({ program.helpOption("--help", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").option("--version <value>", "d");
+    expect({ program.versionOption("--version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").helpOption("-h, --help", "d");
+    expect({ program.versionOption("-h, --version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
+    expect({ program.helpOption("-h, --version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").helpOption("-h, --help", "d");
+    auto child = new Command("sub");
+    program.add(child);
+    expect({ child.option("-h, --host <name>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
+    auto child = new Command("sub");
+    program.add(child);
+    expect({ child.option("-x, --version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").helpOption("-h, --help", "d");
+    auto child = new Command("sub").option("-h, --host <name>", "d");
+    expect({ program.add(child); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
+    auto leaf = new Command("leaf").option("-x, --version", "d");
+    auto child = new Command("sub").command(leaf);
+    expect({ program.add(child); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto child = new Command("sub").option("-h, --host <name>", "d");
+    auto program = new Program("app").command(child);
+    expect({ program.helpOption("-h, --help", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto leaf = new Command("leaf").option("-x, --version", "d");
+    auto child = new Command("sub").command(leaf);
+    auto program = new Program("app").versionString("1").command(child);
+    expect({ program.versionOption("-v, --version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").helpOption("-h, --help", "d");
+    program.command(new Command("first").option("-x, --target", "d"));
+    expect({ program.command(new Command("second").option("-x, --target <name>", "d")); })
+        .to.not.throwException!AssertError;
 }

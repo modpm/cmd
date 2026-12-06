@@ -72,6 +72,6 @@ unittest {
 }
 
 unittest {
-    expect(ValueType.fromString("int").label("count", true).stripAnsi()).to.equal("count");
-    expect(ValueType.fromString("json|yaml").label("format", true).stripAnsi()).to.equal("json|yaml");
+    expect(ValueType.fromString("int").label!true("count").stripAnsi()).to.equal("count");
+    expect(ValueType.fromString("json|yaml").label!true("format").stripAnsi()).to.equal("json|yaml");
 }

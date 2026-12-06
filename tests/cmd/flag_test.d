@@ -42,6 +42,16 @@ unittest {
 unittest {
     expect({ Flag.fromString("-a, -b, --c", "d"); }).to.throwException!AssertError;
     expect({ Flag.fromString("-a,-b,-c,-d", "d"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("--ver bose", "d"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("a", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    expect({ Flag.fromString("-a, -b", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    expect({ Flag.fromString("--first, --second", "d"); }).to.throwException!AssertError;
 }
 
 unittest {

@@ -8,16 +8,21 @@
 		},
 		{
 			"dependencies": {
-				"fluent-asserts": "~>2.1"
+				"fluent-asserts": "~>2.1",
+				"silly": "1.2.0-dev.2"
 			},
 			"name": "unittest",
-			"sourcePaths": ["tests"]
+			"sourcePaths": [
+				"tests"
+			]
 		}
 	],
 	"copyright": "Copyright © 2025–2026 Zefir Kirilov",
 	"description": "Simple, intuitive library for building CLI applications in D.",
 	"license": "GPL-3.0-only",
 	"name": "cmd",
-	"sourcePaths": ["src"],
+	"sourcePaths": [
+		"src"
+	],
 	"targetType": "library"
 }

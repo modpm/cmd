@@ -87,6 +87,27 @@ unittest {
 }
 
 unittest {
+    auto command = new Command("c");
+    expect({ command.add(command); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto a = new Command("a");
+    auto b = new Command("b");
+    a.add(b);
+    expect({ b.add(a); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto a = new Command("a");
+    auto b = new Command("b");
+    auto c = new Command("c");
+    a.add(b);
+    b.add(c);
+    expect({ c.add(a); }).to.throwException!AssertError;
+}
+
+unittest {
     auto command = new Command("c").argument("<a>", "d");
     expect({ command.add(new Command("sub")); }).to.throwException!AssertError;
 
@@ -101,6 +122,11 @@ unittest {
     expect({ command.argument("<a>", "d"); }).to.throwException!AssertError;
     expect({ command.argument("[a]", "d"); }).to.throwException!AssertError;
     expect({ command.argument("<b>", "d"); }).to.not.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").argument("[ids:int...]", "Ids");
+    expect({ command.argument("<name>", "Name"); }).to.throwException!AssertError;
 }
 
 unittest {
@@ -136,6 +162,41 @@ unittest {
 unittest {
     auto command = new Command("c").option("--verbose", "d");
     expect({ command.option("--verbose", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-t, --target", "d");
+    expect({ command.option("-t, --other <n>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-t, --target", "d");
+    expect({ command.option("-x, --target <n>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-t, --target <n>", "d");
+    expect({ command.option("-t, --other", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-t, --target <n>", "d");
+    expect({ command.option("-x, --target", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-x", "d");
+    expect({ command.option("--x <n>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("--x <n>", "d");
+    expect({ command.option("-x", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("-v, --verbose", "d");
+    expect({ command.option("-t, --target <n>", "d"); }).to.not.throwException!AssertError;
 }
 
 unittest {
@@ -206,7 +267,7 @@ unittest {
 unittest {
     auto orphan = new Command("orphan");
     expect({ orphan.usage(); }).to.throwException!AssertError;
-    expect({ orphan.usage(true); }).to.throwException!AssertError;
+    expect({ orphan.usage!true(); }).to.throwException!AssertError;
     expect({ orphan.printHelp(); }).to.throwException!AssertError;
 }
 

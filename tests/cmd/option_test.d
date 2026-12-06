@@ -68,37 +68,45 @@ unittest {
 }
 
 unittest {
-    auto required = new Option("o", "output", "file", "d", true);
-    expect(required.formattedName()).to.equal("-o, --output <file>");
-    expect(required.formattedName(false, false)).to.equal("-o, --output <file>");
-    expect(required.formattedName(false, true)).to.equal("-o, --output <file>");
+    expect({ Option.fromString("-a, -b <value>", "d"); }).to.throwException!AssertError;
+}
 
-    auto optional = new Option("o", "output", "file", "d", false);
-    expect(optional.formattedName()).to.equal("-o, --output [file]");
-    expect(optional.formattedName(false, false)).to.equal("-o, --output [file]");
+unittest {
+    expect({ Option.fromString("--first, --second <value>", "d"); }).to.throwException!AssertError;
 }
 
 unittest {
     auto required = new Option("o", "output", "file", "d", true);
-    auto colored = required.formattedName(true, false);
+    expect(required.formattedName()).to.equal("-o, --output <file>");
+    expect(required.formattedName!false(false)).to.equal("-o, --output <file>");
+    expect(required.formattedName!false(true)).to.equal("-o, --output <file>");
+
+    auto optional = new Option("o", "output", "file", "d", false);
+    expect(optional.formattedName()).to.equal("-o, --output [file]");
+    expect(optional.formattedName!false(false)).to.equal("-o, --output [file]");
+}
+
+unittest {
+    auto required = new Option("o", "output", "file", "d", true);
+    auto colored = required.formattedName!true(false);
     expect(colored.stripAnsi()).to.equal("-o, --output <file>");
 
     auto optional = new Option("o", "output", "file", "d", false);
-    auto optionalColored = optional.formattedName(true, false);
+    auto optionalColored = optional.formattedName!true(false);
     expect(optionalColored.stripAnsi()).to.equal("-o, --output [file]");
 }
 
 unittest {
     auto onlyLong = new Option(null, "output", "file", "d", true);
     expect(onlyLong.formattedName()).to.equal("--output <file>");
-    expect(onlyLong.formattedName(false, false)).to.equal("--output <file>");
-    expect(onlyLong.formattedName(false, true)).to.equal("    --output <file>");
-    expect(onlyLong.formattedName(true, true).stripAnsi()).to.equal("    --output <file>");
-    expect(onlyLong.formattedName(true, false).stripAnsi()).to.equal("--output <file>");
+    expect(onlyLong.formattedName!false(false)).to.equal("--output <file>");
+    expect(onlyLong.formattedName!false(true)).to.equal("    --output <file>");
+    expect(onlyLong.formattedName!true(true).stripAnsi()).to.equal("    --output <file>");
+    expect(onlyLong.formattedName!true(false).stripAnsi()).to.equal("--output <file>");
 
     auto onlyShort = new Option("o", null, "file", "d", true);
     expect(onlyShort.formattedName()).to.equal("-o <file>");
-    expect(onlyShort.formattedName(false, true)).to.equal("-o <file>");
+    expect(onlyShort.formattedName!false(true)).to.equal("-o <file>");
 }
 
 unittest {
@@ -204,14 +212,14 @@ unittest {
     expect(Option.fromString("--config [path:file]", "d").formattedName()).to.equal("--config [path]");
     expect(Option.fromString("-f, --format [format:json|yaml]", "d").formattedName())
         .to.equal("-f, --format [json|yaml]");
-    expect(Option.fromString("--format <format:json|yaml>", "d").formattedName(false, true))
+    expect(Option.fromString("--format <format:json|yaml>", "d").formattedName!false(true))
         .to.equal("    --format <json|yaml>");
 }
 
 unittest {
-    expect(Option.fromString("-p, --port <number:int>", "d").formattedName(true, false).stripAnsi())
+    expect(Option.fromString("-p, --port <number:int>", "d").formattedName!true(false).stripAnsi())
         .to.equal("-p, --port <number>");
-    expect(Option.fromString("-f, --format [format:json|yaml]", "d").formattedName(true, false).stripAnsi())
+    expect(Option.fromString("-f, --format [format:json|yaml]", "d").formattedName!true(false).stripAnsi())
         .to.equal("-f, --format [json|yaml]");
 }
 
@@ -234,4 +242,31 @@ unittest {
     auto option = Option.fromString("-f, --file <path>", "File").completer((prefix) => [prefix ~ "!"]);
     expect(option.complete("ab")).to.equal(["ab!"]);
     expect(option.complete("")).to.equal(["!"]);
+}
+
+unittest {
+    foreach (format; ["--output, -o <file>", "-o,--output <file>", "-o,   --output   <file>"]) {
+        auto option = Option.fromString(format, "d");
+        expect(option.shortName).to.equal("o");
+        expect(option.longName).to.equal("output");
+        expect(option.paramName).to.equal("file");
+    }
+}
+
+unittest {
+    auto option = Option.fromString("--format < format : json|yaml >", "d");
+    expect(option.paramName).to.equal("format");
+    expect(option.valueType.kind).to.equal(ValueType.Kind.choice);
+    expect(option.valueType.choices).to.equal(["json", "yaml"]);
+}
+
+unittest {
+    expect({ Option.fromString("<file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-output <file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("--output\t<file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-o junk <file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-o --output <file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-o, - <file>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-o <>", "d"); }).to.throwException!AssertError;
+    expect({ Option.fromString("-o [ ]", "d"); }).to.throwException!AssertError;
 }

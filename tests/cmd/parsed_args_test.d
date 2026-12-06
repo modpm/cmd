@@ -70,6 +70,22 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
+    parsed.setFlag(new Flag(null, "a", "d"), 2);
+    expect(parsed.hasFlag("a")).to.equal(true);
+    expect(parsed.hasFlag("--a")).to.equal(true);
+    expect(parsed.hasFlag("-a")).to.equal(false);
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
+    parsed.setFlag(new Flag(null, "a", "d"), 2);
+    expect(parsed.flag("a")).to.equal(2);
+    expect(parsed.flag("--a")).to.equal(2);
+    expect(parsed.flag("-a")).to.equal(0);
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
     auto option = new Option("t", "target", "name", "d", true);
     expect(parsed.hasOption(option)).to.equal(false);
     expect(parsed.hasOption("target")).to.equal(false);
@@ -110,10 +126,34 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
-    auto missing = collectException(parsed.option("nope"));
+    parsed.setOption(new Option(null, "a", "value", "d", false), ["x"]);
+    expect(parsed.hasOption("a")).to.equal(true);
+    expect(parsed.hasOption("--a")).to.equal(true);
+    expect(parsed.hasOption("-a")).to.equal(false);
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
+    parsed.setOption(new Option(null, "a", "value", "d", false), ["x"]);
+    expect(parsed.option("a")).to.equal("x");
+    expect(parsed.option("--a")).to.equal("x");
+    expect({ parsed.option("-a"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
+    parsed.setOption(new Option(null, "a", "value", "d", false), ["x", "y"]);
+    expect(parsed.optionList("a")).to.equal(["x", "y"]);
+    expect(parsed.optionList("--a")).to.equal(["x", "y"]);
+    expect({ parsed.optionList("-a"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
+    auto missing = collectException!AssertError(parsed.option("nope"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Option 'nope' not found");
-    auto missingList = collectException(parsed.optionList("nope"));
+    auto missingList = collectException!AssertError(parsed.optionList("nope"));
     expect(missingList).to.not.beNull;
     expect(missingList.msg).to.equal("Option 'nope' not found");
 }
@@ -149,10 +189,10 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
-    auto missing = collectException(parsed.argument("nope"));
+    auto missing = collectException!AssertError(parsed.argument("nope"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Argument 'nope' not found");
-    auto missingList = collectException(parsed.argumentList("nope"));
+    auto missingList = collectException!AssertError(parsed.argumentList("nope"));
     expect(missingList).to.not.beNull;
     expect(missingList.msg).to.equal("Argument 'nope' not found");
 }
@@ -161,7 +201,7 @@ unittest {
     auto command = new Command("c").argument("<files...>", "d");
     auto parsed = blank(command);
     expect(parsed.hasArgument("files")).to.equal(false);
-    auto missing = collectException(parsed.argumentList("files"));
+    auto missing = collectException!AssertError(parsed.argumentList("files"));
     expect(missing).to.not.beNull;
     expect(missing.msg).to.equal("Argument 'files' not found");
 

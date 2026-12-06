@@ -1,20 +1,20 @@
 module cmd.flag;
 
-import std.range;
-import std.string;
+import std.range : empty;
+import std.string : indexOf, split, startsWith, strip;
 
 /**
  * Represents a command-line flag.
  */
-public class Flag {
+public @safe class Flag {
     /** Single-character short name, or `null`. */
-    public const string shortName;
+    public immutable string shortName;
 
     /** Long name, or `null`. */
-    public const string longName;
+    public immutable string longName;
 
     /** Description of the flag. */
-    public const string description;
+    public immutable string description;
 
     /**
      * Placeholder for padding when there is no short option.
@@ -31,15 +31,12 @@ public class Flag {
      *   shortName = Single-character short name, or `null`.
      *   longName = Long name, or `null`.
      *   description = Description of the flag.
-     *
-     * Throws:
-     *   AssertError if both names are `null`, `shortName` not single character, or `longName` empty.
      */
-    public this(string shortName, string longName, string description) @safe {
-        assert(shortName is null || shortName.length == 1, "Short name must be a single character");
-        assert(longName is null || !longName.empty(), "Long name must be non-empty");
-        assert(shortName !is null || longName !is null, "At least one of shortName or longName must be provided");
-
+    public this(string shortName, string longName, string description) pure nothrow @nogc
+    in (shortName is null || shortName.length == 1, "Short name must be a single character")
+    in (longName is null || !longName.empty(), "Long name must be non-empty")
+    in (longName is null || longName.indexOf(' ') < 0, "Long name must not contain spaces")
+    in (shortName !is null || longName !is null, "At least one of shortName or longName must be provided") {
         this.shortName = shortName;
         this.longName = longName;
         this.description = description;
@@ -53,44 +50,45 @@ public class Flag {
      * Params:
      *   format = Formatted string.
      *   description = Description of the flag.
-     *
-     * Throws:
-     *   AssertError if format does not contain 1 or 2 parts.
      */
-    public static Flag fromString(string format, string description) @safe {
-        auto parts = format.strip().split(",");
-        assert(parts.length == 1 || parts.length == 2, "Expected 1 or 2 parts in flag format");
+    public static Flag fromString(string format, string description) pure nothrow @safe {
+        auto parts = format.split(",");
+        assert(parts.length <= 2, "Expected 1 or 2 parts in flag format");
 
-        string shortOpt = null;
-        string longOpt = null;
+        string shortOpt;
+        string longOpt;
 
         foreach (part; parts) {
             part = part.strip();
-            if (part.startsWith("--"))
-                longOpt = part[2..$];
-            else if (part.startsWith("-"))
-                shortOpt = part[1..2];
+            assert(part.startsWith("-"), "Flag must start with '-' or '--'");
+
+            if (part.startsWith("--")) {
+                assert(longOpt is null, "Multiple long names are not allowed");
+                longOpt = part[2 .. $];
+                continue;
+            }
+            assert(shortOpt is null, "Multiple short names are not allowed");
+            shortOpt = part[1 .. $];
         }
 
         return new Flag(shortOpt, longOpt, description);
     }
 
     /**
-     * Returns formatted name, e.g., `-h, --help`.
+     * Returns the formatted option name, e.g., `-h, --help`.
      *
      * Params:
-     *   padded = Whether to add spaces at the start if there is no short option.
+     *   padded = Whether to prepend padding when the short name is absent.
      */
-    public string formattedName(bool padded = false) const nothrow @safe {
-        return ""
-            ~ (shortName !is null
-                ? "-" ~ shortName
-                : (padded ? PADDING_MISSING_SHORT : "")
-            )
-            ~ (longName !is null
-                ? (shortName !is null ? ", " : "") ~ "--" ~ longName
-                : ""
-            );
+    public string formattedName(bool padded = false) const pure nothrow {
+        if (shortName !is null) {
+            return longName !is null
+                ? "-" ~ shortName ~ ", --" ~ longName
+                : "-" ~ shortName;
+        }
+
+        return (padded ? PADDING_MISSING_SHORT : "")
+            ~ (longName !is null ? "--" ~ longName : "");
     }
 
     /**
@@ -99,21 +97,24 @@ public class Flag {
      * Params:
      *   query = String to check.
      */
-    public bool matches(string query) const nothrow @safe {
-        if (query == null)
+    public bool matches(string query) const pure nothrow @nogc {
+        if (query.length == 0)
             return false;
-        return
-            (query.startsWith("--") && longName == query[2..$])
-            || (query.length == 2 && query.startsWith("-") && shortName == query[1..2])
-            || query == longName
-            || query == shortName;
+
+        if (query.startsWith("--"))
+            return longName !is null && longName == query[2 .. $];
+
+        if (query.startsWith("-"))
+            return shortName !is null && shortName == query[1 .. $];
+
+        return query == shortName || query == longName;
     }
 
-    public override hash_t toHash() const nothrow @safe {
+    public override hash_t toHash() const pure nothrow {
         return formattedName().hashOf();
     }
 
-    public override bool opEquals(Object o) const nothrow {
+    public override bool opEquals(Object o) const pure nothrow {
         if (auto other = cast(Flag) o)
             return this.formattedName() == other.formattedName();
         return false;

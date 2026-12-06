@@ -12,12 +12,12 @@ import cmd.ansi;
 public alias Term = Tuple!(string, string);
 
 /** Represents a section of a document. */
-public class Section {
+public @safe class Section {
     /** Title of the section. */
-    public const string title;
+    public immutable string title;
 
     /** Main body text of the section, or `null`. */
-    public const string body;
+    public immutable string body;
 
     /** Terms and definitions associated with the section. */
     protected Term[] termsList;
@@ -32,11 +32,9 @@ public class Section {
      *   title = Title of the section.
      *   body = Main body text of the section, or `null`.
      *   terms = Terms and definitions associated with the section.
-     * Throws:
-     *   AssertError if the title is null.
      */
-    public this(string title, string body = null, Term[] terms = []) @safe {
-        assert(title !is null, "Section title cannot be null");
+    public this(string title, string body = null, Term[] terms = [])
+    in (title !is null, "Section title cannot be null") {
         this.title = title;
         this.body = body;
         termsList = terms;
@@ -44,12 +42,12 @@ public class Section {
     }
 
     /** Terms and definitions associated with the section. */
-    public const(Term[]) terms() const nothrow @safe {
+    public const(Term[]) terms() const pure nothrow @nogc {
         return termsList;
     }
 
     /** Adds a term to the section. */
-    public Section add(Term term) @safe {
+    public Section add(Term term) {
         termsList ~= term;
         longest = max(longest, term[0].stripAnsi().length);
         return this;
@@ -62,7 +60,7 @@ public class Section {
      *   term = Term text.
      *   definition = Definition text.
      */
-    public Section add(string term, string definition) @safe {
+    public Section add(string term, string definition) {
         return this.add(Term(term, definition));
     }
 }
@@ -70,12 +68,12 @@ public class Section {
 /**
  * Represents a document comprised of sections.
  */
-public class Document {
+public @safe class Document {
     /** Sections associated with this document. */
     protected Section[] sectionsList;
 
     /** Constructs a new document. */
-    public this() nothrow @safe {
+    public this() pure nothrow @nogc {
         sectionsList = [];
     }
 
@@ -87,19 +85,19 @@ public class Document {
      * Returns:
      *   Null if no matching section is found, otherwise the matching section.
      */
-    public const(Section) section(string title) const @safe {
+    public const(Section) section(string title) const {
         auto sections = this.sections().find!(s => s.title.stripAnsi() == title.stripAnsi());
         if (sections.empty()) return null;
         return sections.front();
     }
 
     /** Gets the sections associated with this document. */
-    public const(Section[]) sections() const nothrow @safe {
+    public const(Section[]) sections() const pure nothrow @nogc {
         return sectionsList;
     }
 
     /** Adds a section to this document. */
-    public Document add(Section section) nothrow @safe {
+    public Document add(Section section) pure nothrow {
         sectionsList ~= section;
         return this;
     }
@@ -112,12 +110,12 @@ public class Document {
      *   body = Body of the section.
      *   terms = Terms associated with the section.
      */
-    public Document add(string title, string body = null, Term[] terms = []) @safe {
-        return this.add(new Section(title, body, terms));
+    public Document add(string title, string body = null, Term[] terms = []) {
+        return add(new Section(title, body, terms));
     }
 
     /** Adds a term to a section matching the specified title (ANSI is stripped for matching). */
-    public Document add(string section, Term term) @safe {
+    public Document add(string section, Term term) {
         auto sections = sectionsList.find!(s => s.title.stripAnsi() == section.stripAnsi());
         assert(!sections.empty(), "Could not find section " ~ section);
         sections.front().add(term);
@@ -125,14 +123,14 @@ public class Document {
     }
 
     /** Adds a term to a section matching the specified title (ANSI is stripped for matching). */
-    public Document add(string section, string term, string definition) @safe {
+    public Document add(string section, string term, string definition) {
         return this.add(section, Term(term, definition));
     }
 
     /**
      * Prints this document to standard output.
      */
-    public void print() const @safe {
+    public void print() const {
         const longest = sections().empty() ? 0 : sections().map!(s => s.longest).maxElement();
 
         for (size_t i = 0; i < sectionsList.length; ++i) {
