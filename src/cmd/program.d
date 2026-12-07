@@ -60,7 +60,7 @@ public @safe class Program : Command {
     }
 
     /** Prints the version and returns 0. */
-    public const(int) printVersion() const @trusted in (versionStr !is null, "Version is not set") {
+    public const(int) printVersion() const in (versionStr !is null, "Version is not set") {
         writeln(versionStr);
         return 0;
     }

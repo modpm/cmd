@@ -525,7 +525,7 @@ public @safe class Command {
     }
 
     /** Prints an error message to stderr and exits with status. */
-    public noreturn error(string description, int status) const @trusted {
+    public noreturn error(string description, int status) const {
         this.error(description);
         trustedExit(status);
     }
