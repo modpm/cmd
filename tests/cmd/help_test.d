@@ -42,6 +42,35 @@ unittest {
 }
 
 unittest {
+    static string plainUsage(const Command command) @safe pure {
+        return command.usage!false();
+    }
+
+    auto program = new TestProgram("app").helpOption("-h, --help", "d");
+    auto group = new TestCommand("group");
+    program.add(group);
+    auto required = new TestCommand("required").option("--target <n>", "d").argument("<input>", "d");
+    auto optional = new TestCommand("optional").option("--port [n]", "d");
+    group.add(required);
+    group.add(optional);
+
+    immutable globalOptions = "[".brightBlack() ~ "global options".dim() ~ "]".brightBlack();
+    immutable command = "<".brightBlack() ~ "command".dim() ~ ">".brightBlack() ~ " " ~ "...".brightBlack();
+    immutable requiredOptions = "<".brightBlack() ~ "options".dim() ~ ">".brightBlack();
+    immutable optionalOptions = "[".brightBlack() ~ "options".dim() ~ "]".brightBlack();
+    immutable input = "<".brightBlack() ~ "input".dim() ~ ">".brightBlack();
+
+    expect(plainUsage(program)).to.equal("app [options] <command> ...");
+    expect(plainUsage(group)).to.equal("app [global options] group <command> ...");
+    expect(plainUsage(required)).to.equal("app [global options] group required <options> <input>");
+    expect(plainUsage(optional)).to.equal("app [global options] group optional [options]");
+    expect(program.usage!true()).to.equal("app " ~ optionalOptions ~ " " ~ command);
+    expect(group.usage!true()).to.equal("app " ~ globalOptions ~ " group " ~ command);
+    expect(required.usage!true()).to.equal("app " ~ globalOptions ~ " group required " ~ requiredOptions ~ " " ~ input);
+    expect(optional.usage!true()).to.equal("app " ~ globalOptions ~ " group optional " ~ optionalOptions);
+}
+
+unittest {
     Program program = new TestProgram("app").option("-t, --target <n>", "d").argument("<input>", "d");
     expect(program.usage()).to.equal("app <options> <input>");
 }

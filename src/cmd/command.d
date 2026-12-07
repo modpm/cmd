@@ -433,23 +433,34 @@ public @safe class Command {
 
         Appender!string sb;
         sb.put(program.name());
-        if ((chain.length > 1 || !subcommands.empty()) && (program.versionOption() || program.helpOption()))
-            sb.put(" "
-                ~ "[".brightBlack() ~ ((chain.length > 1 ? "global " : "") ~ "options").dim() ~ "]".brightBlack());
+        if ((chain.length > 1 || !subcommands.empty()) && (program.versionOption() || program.helpOption())) {
+            immutable label = chain.length > 1 ? "global options" : "options";
+            static if (colors)
+                sb.put(" " ~ "[".brightBlack() ~ label.dim() ~ "]".brightBlack());
+            else
+                sb.put(" [" ~ label ~ "]");
+        }
         if (chain.length > 1)
             sb.put(" " ~ chain[1..$].map!(c => c.name()).array.join(" "));
-        if (!subcommands.empty())
-            sb.put(" " ~ "<".brightBlack() ~ "command".dim() ~ ">".brightBlack() ~ " " ~ "...".brightBlack());
-        else {
-            if (!options.empty() || !flags.empty())
-                sb.put(" " ~ (options.any!(o => o.required)
-                    ? "<".brightBlack() ~ "options".dim() ~ ">".brightBlack()
-                    : "[".brightBlack() ~ "options".dim() ~ "]".brightBlack()
-                ));
+        if (!subcommands.empty()) {
+            static if (colors)
+                sb.put(" " ~ "<".brightBlack() ~ "command".dim() ~ ">".brightBlack() ~ " " ~ "...".brightBlack());
+            else
+                sb.put(" <command> ...");
+        } else {
+            if (!options.empty() || !flags.empty()) {
+                const required = options.any!(o => o.required);
+                static if (colors)
+                    sb.put(" " ~ (required
+                        ? "<".brightBlack() ~ "options".dim() ~ ">".brightBlack()
+                        : "[".brightBlack() ~ "options".dim() ~ "]".brightBlack()));
+                else
+                    sb.put(required ? " <options>" : " [options]");
+            }
             foreach (arg; arguments)
                 sb.put(" " ~ arg.formattedName!colors());
         }
-        return colors ? sb.data : sb.data.stripAnsi();
+        return sb.data;
     }
 
     /** Prints help for the command. */
