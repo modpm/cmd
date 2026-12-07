@@ -51,7 +51,7 @@ public @safe class Flag {
      *   format = Formatted string.
      *   description = Description of the flag.
      */
-    public static Flag fromString(string format, string description) pure nothrow @safe {
+    public static Flag fromString(string format, string description) pure nothrow {
         auto parts = format.split(",");
         assert(parts.length <= 2, "Expected 1 or 2 parts in flag format");
 
