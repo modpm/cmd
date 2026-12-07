@@ -310,6 +310,14 @@ unittest {
 }
 
 unittest {
+    static HelpCommand createCommand(string description) @safe pure nothrow {
+        return new HelpCommand(description);
+    }
+
+    expect(createCommand("Custom").description()).to.equal("Custom");
+}
+
+unittest {
     auto help = new HelpCommand();
     expect(help.name()).to.equal("help");
     expect(help.description()).to.equal("Show help for command");

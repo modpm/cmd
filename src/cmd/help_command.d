@@ -5,18 +5,18 @@ import cmd.command;
 /**
  * Command to display help for commands.
  */
-class HelpCommand : Command {
+public @safe class HelpCommand : Command {
     /**
      * Constructs a new HelpCommand instance.
      *
      * Params:
      *   description = Command description.
      */
-    public this(string description = "Show help for command") {
+    public this(string description = "Show help for command") pure nothrow {
         super("help")
             .description(description)
             .argument("[command...]", "Command to show help for")
-            .action((args) {
+            .action((args) @system {
                 if (!args.hasArgument("command"))
                     return args.program.printHelp();
 

@@ -20,10 +20,10 @@ import cmd.zsh_completion;
 /**
  * Command to generate shell completion scripts and to provide dynamic suggestions to them.
  */
-class CompletionCommand : Command {
+public @safe class CompletionCommand : Command {
     private struct Shell {
         string name;
-        string function(const(Program)) generate;
+        string function(const(Program)) @system generate;
     }
 
     private static immutable Shell[] shells = [
@@ -40,7 +40,7 @@ class CompletionCommand : Command {
      * Params:
      *   description = Command description.
      */
-    public this(string description = "Shell completion") {
+    public this(string description = "Shell completion") pure nothrow {
         super("completion")
             .description(description)
             .command(new Command("generate")
@@ -49,7 +49,7 @@ class CompletionCommand : Command {
                     "[shell:" ~ shells.map!(s => s.name).join("|") ~ "]",
                     "Shell to generate the script for, defaults to the login shell"
                 )
-                .action((args) {
+                .action((args) @system {
                     string name;
                     if (args.hasArgument("shell"))
                         name = args.argument("shell");
@@ -65,7 +65,7 @@ class CompletionCommand : Command {
                 .description("Print the suggestions for an option or argument")
                 .argument("<parameter>", "Option or argument to suggest values for, e.g. serve:--registry or serve:0")
                 .argument("[prefix]", "Typed prefix of the value", "")
-                .action((args) {
+                .action((args) @system {
                     const parameter = args.argument("parameter");
                     const separator = parameter.lastIndexOf(':');
                     if (separator < 0)

@@ -56,6 +56,14 @@ void withShell(string value, scope void delegate() action) {
 }
 
 unittest {
+    static CompletionCommand createCommand(string description) @safe pure nothrow {
+        return new CompletionCommand(description);
+    }
+
+    expect(createCommand("Custom").description()).to.equal("Custom");
+}
+
+unittest {
     auto command = new CompletionCommand();
     expect(command.name()).to.equal("completion");
     expect(command.description()).to.equal("Shell completion");
