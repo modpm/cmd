@@ -33,7 +33,7 @@ public final @safe class ParsedArgs {
     }
 
     /** Checks whether the given flag is present. */
-    public bool hasFlag(Flag flag) const pure nothrow {
+    public bool hasFlag(const Flag flag) const pure nothrow {
         if (flag.longName !is null)
             return this.hasFlag("--" ~ flag.longName);
         return this.hasFlag("-" ~ flag.shortName);
@@ -101,7 +101,7 @@ public final @safe class ParsedArgs {
      * Precondition: the option's short name, or its long name if it has no
      * short name, must be present in the parsed arguments.
      */
-    public const(string[]) optionList(Option option) const pure nothrow {
+    public const(string[]) optionList(const Option option) const pure nothrow {
         if (option.shortName !is null)
             return this.optionList("-" ~ option.shortName);
         return this.optionList("--" ~ option.longName);

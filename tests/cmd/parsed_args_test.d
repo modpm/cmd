@@ -27,7 +27,7 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
-    auto flag = new Flag("v", "verbose", "d");
+    const Flag flag = new Flag("v", "verbose", "d");
     parsed.setFlag(flag, 3);
     foreach (name; ["verbose", "v", "-v", "--verbose"]) {
         expect(parsed.hasFlag(name)).to.equal(true);
@@ -86,7 +86,7 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
-    auto option = new Option("t", "target", "name", "d", true);
+    const Option option = new Option("t", "target", "name", "d", true);
     expect(parsed.hasOption(option)).to.equal(false);
     expect(parsed.hasOption("target")).to.equal(false);
     parsed.setOption(option, ["a", "b"]);
