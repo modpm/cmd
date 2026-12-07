@@ -160,6 +160,17 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
+    auto both = new Option("t", "target", "name", "d", false);
+    auto onlyLong = new Option(null, "target", "name", "d", false);
+    auto onlyShort = new Option("t", null, "name", "d", false);
+    foreach (option; [both, onlyLong, onlyShort]) {
+        expect(parsed.hasOption(option)).to.equal(false);
+        expect({ parsed.optionList(option); }).to.throwException!AssertError;
+    }
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
     auto option = new Option("t", "target", "name", "d", true);
     parsed.setOption(option, ["first", "second"]);
     expect(parsed.option("target")).to.equal("first");

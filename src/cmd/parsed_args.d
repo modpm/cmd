@@ -70,23 +70,37 @@ public final @safe class ParsedArgs {
         return this.hasOption("-" ~ option.shortName);
     }
 
-    /** Gets the first value for the option with the given name. */
+    /**
+     * Gets the first value for the option with the given name.
+     *
+     * Precondition: hasOption(name) must be true.
+     */
     public string option(string name) const pure nothrow {
         return this.optionList(name).front();
     }
 
-    /** Gets all values for the option with the given name. */
-    public const(string[]) optionList(string name) const pure nothrow {
-        auto p = name in options;
-        if (p is null && !name.startsWith("-"))
+    /**
+     * Gets all values for the option with the given name.
+     *
+     * Precondition: hasOption(name) must be true.
+     */
+    public const(string[]) optionList(string name) const pure nothrow
+    in (hasOption(name), "Option '" ~ name ~ "' not found") {
+        if (auto p = name in options)
+            return *p;
+        if (!name.startsWith("-"))
             foreach (prefix; ["-", "--"])
-                if ((p = (prefix ~ name) in options) !is null)
-                    break;
-        assert(p !is null, "Option '" ~ name ~ "' not found");
-        return *p;
+                if (auto p = (prefix ~ name) in options)
+                    return *p;
+        assert(0, "Option '" ~ name ~ "' not found");
     }
 
-    /** Gets all values for the given option. */
+    /**
+     * Gets all values for the given option.
+     *
+     * Precondition: the option's short name, or its long name if it has no
+     * short name, must be present in the parsed arguments.
+     */
     public const(string[]) optionList(Option option) const pure nothrow {
         if (option.shortName !is null)
             return this.optionList("-" ~ option.shortName);
@@ -113,26 +127,29 @@ public final @safe class ParsedArgs {
         return hasArgument(argument.name);
     }
 
-    /** Gets the first value for the argument with the given name. */
+    /**
+     * Gets the first value for the argument with the given name.
+     *
+     * Precondition: hasArgument(name) must be true.
+     */
     public string argument(string name) const pure nothrow {
         return argumentList(name).front();
     }
 
-    /** Gets all values for the argument with the given name. */
-    public const(string[]) argumentList(string name) const pure nothrow {
-        const(string)[] result;
-
+    /**
+     * Gets all values for the argument with the given name.
+     *
+     * Precondition: hasArgument(name) must be true.
+     */
+    public const(string[]) argumentList(string name) const pure nothrow
+    in (hasArgument(name), "Argument '" ~ name ~ "' not found") {
         if (auto p = name in arguments)
-            result = [*p];
-        else if (variadic !is null && !variadic.empty())
+            return [*p];
+        if (variadic !is null && !variadic.empty())
             foreach (arg; command.arguments)
-                if (arg.name == name && arg.variadic) {
-                    result = variadic;
-                    break;
-                }
-
-        assert(result !is null, "Argument '" ~ name ~ "' not found");
-        return result;
+                if (arg.name == name && arg.variadic)
+                    return variadic;
+        assert(0, "Argument '" ~ name ~ "' not found");
     }
 
     package void setOption(const Option option, string[] values) pure nothrow

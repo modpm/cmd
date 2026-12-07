@@ -104,6 +104,8 @@ program.add(Option.fromString("-r, --registry <name>", "Registry").env("MYAPP_RE
 
 Please see the API reference page for [`ParsedArgs`](https://modpm.github.io/cmd/cmd.parsed_args.ParsedArgs.html).
 
+`option()` and `optionList()` require the option to be present in the parsed arguments. Use `hasOption()` before accessing an optional option that may be absent. Violating this precondition is a programming error, not a recoverable exception; contract checks may be disabled in release builds.
+
 ```d
 // Get option value (first occurrence)
 const string target = args.option("target");
@@ -154,6 +156,9 @@ new Program("search")
 ```
 
 ### Accessing Arguments
+
+`argument()` and `argumentList()` require the argument to be present in the parsed arguments. Use `hasArgument()` before accessing an optional argument, including a variadic argument with no values. The same precondition rules as for options apply.
+
 ```d
 const string inputFile = args.argument("input");
 
