@@ -114,3 +114,31 @@ unittest {
     expect({ program.command(new Command("second").option("-x, --target <name>", "d")); })
         .to.not.throwException!AssertError;
 }
+
+unittest {
+    auto program = new Program("app").versionString("1").helpOption("---help", "d");
+    expect({ program.versionOption("---help", "d"); }).to.throwException!AssertError;
+    expect({ program.option("---help <n>", "d"); }).to.throwException!AssertError;
+
+    auto child = new Command("sub");
+    program.add(child);
+    expect({ child.option("---help", "d"); }).to.throwException!AssertError;
+    expect({ child.option("---help <n>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("---version", "d");
+    auto leaf = new Command("leaf").option("---version <n>", "d");
+    auto child = new Command("sub").command(leaf);
+    expect({ program.add(child); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto leaf = new Command("leaf").option("---version <n>", "d").option("---help", "d");
+    auto child = new Command("sub").command(leaf);
+    auto program = new Program("app").versionString("1").command(child);
+    expect({ program.versionOption("---version", "d"); }).to.throwException!AssertError;
+    expect({ program.helpOption("---help", "d"); }).to.throwException!AssertError;
+    expect({ program.versionOption("--version", "d"); }).to.not.throwException!AssertError;
+    expect({ program.helpOption("--help", "d"); }).to.not.throwException!AssertError;
+}

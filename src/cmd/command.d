@@ -194,7 +194,13 @@ public @safe class Command {
     }
 
     private bool hasOptionName(string name) const pure nothrow @nogc {
-        return findFlag(name) !is null || findOption(name) !is null;
+        foreach (flag; flags)
+            if (flag.hasName(name))
+                return true;
+        foreach (option; options)
+            if (option.hasName(name))
+                return true;
+        return false;
     }
 
     package bool hasOptionNameInSubtree(string name) const pure nothrow @nogc {
@@ -218,7 +224,7 @@ public @safe class Command {
             return false;
         auto help = program.helpOption();
         auto versionFlag = program.versionOption();
-        return (help !is null && help.matches(name)) || (versionFlag !is null && versionFlag.matches(name));
+        return (help !is null && help.hasName(name)) || (versionFlag !is null && versionFlag.hasName(name));
     }
 
     private bool conflictsWithGlobalOptions(const(Command) cmd) const pure nothrow @nogc {

@@ -91,6 +91,11 @@ public @safe class Flag {
             ~ (longName !is null ? "--" ~ longName : "");
     }
 
+    /** Checks whether the given raw declaration name is used by this flag. */
+    package bool hasName(string name) const pure nothrow @nogc {
+        return name.length != 0 && (name == shortName || name == longName);
+    }
+
     /**
      * Checks whether the given query matches this flag.
      *
@@ -107,7 +112,7 @@ public @safe class Flag {
         if (query.startsWith("-"))
             return shortName !is null && shortName == query[1 .. $];
 
-        return query == shortName || query == longName;
+        return hasName(query);
     }
 
     public override hash_t toHash() const pure nothrow {

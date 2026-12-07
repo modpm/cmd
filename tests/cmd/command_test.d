@@ -195,6 +195,29 @@ unittest {
 }
 
 unittest {
+    auto command = new Command("c").option("---target <n>", "d");
+    expect({ command.option("---target [n]", "d"); }).to.throwException!AssertError;
+    expect({ command.option("---target", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").option("---target", "d");
+    expect({ command.option("---target", "d"); }).to.throwException!AssertError;
+    expect({ command.option("---target <n>", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto program = new TestProgram("app")
+        .option("--target", "d")
+        .option("---target", "d")
+        .option("----target <n>", "d");
+    auto parsed = parseOk(program, "--target", "---target", "----target=one");
+    expect(parsed.flag("--target")).to.equal(1);
+    expect(parsed.flag("---target")).to.equal(1);
+    expect(parsed.option("----target")).to.equal("one");
+}
+
+unittest {
     auto command = new Command("c").option("-v, --verbose", "d");
     expect({ command.option("-t, --target <n>", "d"); }).to.not.throwException!AssertError;
 }
