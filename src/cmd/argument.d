@@ -118,14 +118,14 @@ public @safe class Argument {
      * Params:
      *   colors = Whether to use colors.
      */
-     public string formattedName(bool colors = false)() const nothrow {
-         immutable namePart = valueType.label!colors(name) ~ (variadic ? (colors ? "...".dim() : "...") : "");
+    public string formattedName(bool colors = false)() const nothrow {
+        immutable namePart = valueType.label!colors(name) ~ (variadic ? (colors ? "...".dim() : "...") : "");
 
-         static if (colors)
-             return required
-                 ? "<".brightBlack() ~ namePart ~ ">".brightBlack()
-                 : "[".brightBlack() ~ namePart ~ "]".brightBlack();
-         else
-             return required ? "<" ~ namePart ~ ">" : "[" ~ namePart ~ "]";
-     }
+        static if (colors)
+            return required
+                ? "<".brightBlack() ~ namePart ~ ">".brightBlack()
+                : "[".brightBlack() ~ namePart ~ "]".brightBlack();
+        else
+            return required ? "<" ~ namePart ~ ">" : "[" ~ namePart ~ "]";
+    }
 }
