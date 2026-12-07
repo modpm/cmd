@@ -419,6 +419,23 @@ unittest {
 }
 
 unittest {
+    Program program = new TestProgram("app")
+        .option("-c, --count <n:int>", "d")
+        .option("--value <text>", "d")
+        .option("-v, --verbose", "d")
+        .command(new TestCommand("sub"));
+
+    assertFails(program, "unknown command 'nope'", "--count", "-1", "nope");
+    assertFails(program, "unknown command 'nope'", "-c", "-1", "nope");
+    assertFails(program, "unknown command 'nope'", "--value", "--unknown", "nope");
+    assertFails(program, "unknown command 'nope'", "--count", "-1", "--value", "-xyz", "nope");
+    assertFails(program, "unknown option '-z' for command 'app'", "--count", "-1", "-z", "nope");
+    assertFails(program, "unknown option '-z' for command 'app'", "--count=-1", "-z", "nope");
+    assertFails(program, "unknown option '-z' for command 'app'", "--verbose", "-z", "nope");
+    assertFails(program, "unknown option '-z' for command 'app'", "-vv", "-z", "nope");
+}
+
+unittest {
     auto sub = new TestCommand("sub");
     Program program = new TestProgram("app").command(sub);
     assertFails(program, "unknown option '--flag'", "--flag");

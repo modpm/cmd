@@ -547,7 +547,9 @@ public @safe class Command {
             if (cmd is null) {
                 const commandPath = chain.map!(c => c.name()).array.join(" ");
 
-                foreach (arg; args[0..commandIndex]) {
+                const prefix = args[0..commandIndex];
+                for (size_t i = 0; i < prefix.length; ++i) {
+                    const arg = prefix[i];
                     if (arg == "--")
                         break;
                     if (arg.empty() || arg.front() != '-')
@@ -569,12 +571,20 @@ public @safe class Command {
                         continue;
                     }
 
-                    if (findFlag(optName) is null && findOption(optName) is null)
-                        program.error(
-                            "unknown option '" ~ optName ~ "' for command '" ~ commandPath ~ "'"
-                            ~ (optName.startsWith("--") ? didYouMean(optName, longNames(program)) : ""),
-                            2
-                        );
+                    if (findFlag(optName) !is null)
+                        continue;
+
+                    if (findOption(optName) !is null) {
+                        if (equalsIndex < 0 && i + 1 < prefix.length)
+                            ++i;
+                        continue;
+                    }
+
+                    program.error(
+                        "unknown option '" ~ optName ~ "' for command '" ~ commandPath ~ "'"
+                        ~ (optName.startsWith("--") ? didYouMean(optName, longNames(program)) : ""),
+                        2
+                    );
                 }
 
                 error(
