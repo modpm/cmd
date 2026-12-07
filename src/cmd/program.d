@@ -70,7 +70,6 @@ public @safe class Program : Command {
         return cast(Self) this.helpOption(Flag.fromString(format, description));
     }
 
-
     /** Sets the help flag for the program and enables getting command help with it. */
     public Self helpOption(this Self)(Flag flag) pure nothrow
     in (helpOptionFlag is null, "Help option already set")
