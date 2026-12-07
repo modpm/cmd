@@ -11,6 +11,7 @@ import std.range : repeat;
 import std.stdio;
 import std.string;
 import std.typecons : rebindable, Rebindable;
+import std.utf : byUTF, UseReplacementDchar;
 
 import cmd.ansi;
 import cmd.argument;
@@ -46,7 +47,7 @@ public @safe class Command {
         actionDg = (args) => args.command.printHelp();
     }
 
-    private static size_t levenshteinDistance(const(char)[] a, const(char)[] b) pure nothrow {
+    private static size_t levenshteinDistance(const(dchar)[] a, const(dchar)[] b) pure nothrow {
         if (a == b)
             return 0;
 
@@ -88,10 +89,15 @@ public @safe class Command {
     }
 
     private static string didYouMean(string typed, const(string)[] candidates) pure {
+        if (candidates.empty())
+            return "";
+
+        const typedCodePoints = typed.byUTF!(dchar, UseReplacementDchar.no).array();
         string closest;
         size_t closestDistance = size_t.max;
         foreach (candidate; candidates) {
-            const distance = levenshteinDistance(typed, candidate);
+            const candidateCodePoints = candidate.byUTF!(dchar, UseReplacementDchar.no).array();
+            const distance = levenshteinDistance(typedCodePoints, candidateCodePoints);
             if (distance < closestDistance) {
                 closest = candidate;
                 closestDistance = distance;

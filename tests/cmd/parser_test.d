@@ -673,6 +673,23 @@ unittest {
 }
 
 unittest {
+    Program program = new TestProgram("app")
+        .command(new TestCommand("go"))
+        .command(new TestCommand("café"));
+    assertFails(program, "unknown command 'gö', did you mean 'go'?", "gö");
+    assertFails(program, "unknown command 'caf', did you mean 'café'?", "caf");
+    assertFails(program, "unknown command 'g𐐷', did you mean 'go'?", "g𐐷");
+}
+
+unittest {
+    Program program = new TestProgram("app")
+        .option("--go", "d")
+        .option("--café <value>", "d");
+    assertFails(program, "unknown option '--gö', did you mean '--go'?", "--gö");
+    assertFails(program, "unknown option '--caf', did you mean '--café'?", "--caf");
+}
+
+unittest {
     auto program = new TestProgram("app");
     program.add(Option.fromString("-p, --port [port:int]", "d", "80").env("CMD_TEST_PORT"));
     scope (exit)
