@@ -48,7 +48,9 @@ public final @safe class Option : Flag {
         ValueType valueType = ValueType.init,
     ) pure nothrow @nogc
     in (!required || defaultValue is null, "Required option cannot have a default value")
-    in (defaultValue is null || valueType.accepts(defaultValue), "Default value does not match the value type") {
+    in (defaultValue is null || valueType.accepts(defaultValue), "Default value does not match the value type")
+    in (paramName.length > 0, "Parameter name must be non-empty")
+    in (paramName.indexOf(' ') < 0, "Parameter name must not contain spaces") {
         super(shortName, longName, description);
         this.paramName = paramName;
         this.required = required;
@@ -86,8 +88,6 @@ public final @safe class Option : Flag {
         immutable param = paramPart[1 .. $ - 1].strip();
         immutable separator = param.indexOf(':');
         immutable name = separator < 0 ? param : param[0 .. separator].strip();
-        assert(name.length > 0, "Parameter name must be non-empty");
-        assert(name.indexOf(' ') < 0, "Parameter name must not contain spaces");
 
         return new Option(
             names.shortName,

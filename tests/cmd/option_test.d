@@ -14,6 +14,9 @@ unittest {
     expect({ new Option(null, null, "name", "d", false); }).to.throwException!AssertError;
     expect({ new Option("ab", "target", "name", "d", false); }).to.throwException!AssertError;
     expect({ new Option("t", "", "name", "d", false); }).to.throwException!AssertError;
+    expect({ new Option("t", "target", null, "d", false); }).to.throwException!AssertError;
+    expect({ new Option("t", "target", "", "d", false); }).to.throwException!AssertError;
+    expect({ new Option("t", "target", "a b", "d", false); }).to.throwException!AssertError;
 }
 
 unittest {
