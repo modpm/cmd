@@ -98,13 +98,12 @@ public final @safe class ParsedArgs {
     /**
      * Gets all values for the given option.
      *
-     * Precondition: the option's short name, or its long name if it has no
-     * short name, must be present in the parsed arguments.
+     * Precondition: hasOption(option) must be true.
      */
     public const(string[]) optionList(const Option option) const pure nothrow {
-        if (option.shortName !is null)
-            return this.optionList("-" ~ option.shortName);
-        return this.optionList("--" ~ option.longName);
+        if (option.longName !is null)
+            return this.optionList("--" ~ option.longName);
+        return this.optionList("-" ~ option.shortName);
     }
 
     /** Checks whether an argument with the given name is present. */

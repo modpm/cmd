@@ -126,6 +126,26 @@ unittest {
 
 unittest {
     auto parsed = blank(new Command("c"));
+    const Option option = new Option("t", "target", "name", "d", false);
+    parsed.setOption(new Option("t", null, "name", "d", false), ["short"]);
+    expect(parsed.hasOption(option)).to.equal(false);
+    expect({ parsed.optionList(option); }).to.throwException!AssertError;
+
+    parsed.setOption(new Option(null, "target", "name", "d", false), ["long"]);
+    expect(parsed.hasOption(option)).to.equal(true);
+    expect(parsed.optionList(option)).to.equal(["long"]);
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
+    const Option option = new Option("t", "target", "name", "d", false);
+    parsed.setOption(new Option(null, "target", "name", "d", false), ["long"]);
+    expect(parsed.hasOption(option)).to.equal(true);
+    expect(parsed.optionList(option)).to.equal(["long"]);
+}
+
+unittest {
+    auto parsed = blank(new Command("c"));
     parsed.setOption(new Option(null, "a", "value", "d", false), ["x"]);
     expect(parsed.hasOption("a")).to.equal(true);
     expect(parsed.hasOption("--a")).to.equal(true);
