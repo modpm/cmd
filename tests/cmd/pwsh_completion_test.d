@@ -10,6 +10,7 @@ import cmd.program;
 import cmd.pwsh_completion;
 import cmd.test_support;
 
+@("Generate and register a PowerShell completion script")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script).to.startWith("# PowerShell completion for my-app\n");
@@ -19,11 +20,13 @@ unittest {
         expect(script).to.not.contain(placeholder);
 }
 
+@("Omit version names when version is not configured")
 unittest {
     auto script = PwshCompletion.generate(new TestProgram("app").command(new TestCommand("go")));
     expect(script).to.contain("$versionNames = @()");
 }
 
+@("Generate completion data for the command hierarchy")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script).to.contain("$data = @{\n    '' = @{\n");
@@ -33,6 +36,7 @@ unittest {
     expect(script).to.contain("    'remote rm' = @{\n");
 }
 
+@("Escape quotes in command descriptions")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script).to.contain("            'serve' = 'Serve files, it''s ''quoted'''\n");
@@ -40,6 +44,7 @@ unittest {
     expect(script).to.contain("            'rm' = 'rm'\n");
 }
 
+@("Include global flags and local options with descriptions")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script.count("            '--help' = 'Show help'\n")).to.equal(5);
@@ -50,12 +55,14 @@ unittest {
     expect(script).to.contain("            '--port' = 'Port'\n");
 }
 
+@("Generate empty ordered maps for missing definitions")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script).to.contain("        Subs = [ordered]@{}\n        Flags = [ordered]@{\n");
     expect(script).to.contain("        Opts = [ordered]@{}\n");
 }
 
+@("Generate typed option and argument completion rules")
 unittest {
     auto script = PwshCompletion.generate(completionProgram());
     expect(script).to.contain("'serve:--format' = @('words', 'json', 'yaml')");
@@ -70,21 +77,25 @@ unittest {
     expect(script).to.not.contain("'remote add:0'");
 }
 
+@("Complete variadic file arguments")
 unittest {
     auto program = new TestProgram("app").argument("<files:file...>", "Files");
     expect(PwshCompletion.generate(program)).to.contain("':*' = @('file')");
 }
 
+@("Flatten multiline descriptions")
 unittest {
     auto program = new TestProgram("app").option("-x, --xx", "line one\nline two");
     expect(PwshCompletion.generate(program)).to.contain("'--xx' = 'line one line two'");
 }
 
+@("Escape typographic quotation marks")
 unittest {
     auto program = new TestProgram("app").option("-x, --xx", "it’s ‘fancy’");
     expect(PwshCompletion.generate(program)).to.contain("'it’’s ‘‘fancy’’'");
 }
 
+@("Generate single-name flags without global flags")
 unittest {
     auto script = PwshCompletion.generate(new TestProgram("app").option("-x", "Short only").option("--yy", "Long only"));
     expect(script).to.contain("'-x' = 'Short only'");
@@ -92,6 +103,7 @@ unittest {
     expect(script).to.not.contain("'--help'");
 }
 
+@("Generate dynamic option and argument completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm"]))
@@ -106,6 +118,7 @@ unittest {
     expect(script).to.not.contain("'words', 'a', 'b'");
 }
 
+@("Omit dynamic completion without custom completers")
 unittest {
     expect(PwshCompletion.generate(completionProgram())).to.not.contain("@('dynamic'");
 }

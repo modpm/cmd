@@ -10,6 +10,7 @@ import cmd.option;
 import cmd.program;
 import cmd.test_support;
 
+@("Generate and register a complete Bash script")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script).to.startWith("# bash completion for my-app\n");
@@ -18,12 +19,14 @@ unittest {
         expect(script).to.not.contain(placeholder);
 }
 
+@("Sanitise program names for Bash functions")
 unittest {
     auto script = BashCompletion.generate(new TestProgram("my.app-2").command(new TestCommand("go")));
     expect(script).to.contain("_my_app_2_load()");
     expect(script).to.contain("complete -F _my_app_2 'my.app-2'");
 }
 
+@("Generate completion data for the command hierarchy")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script).to.contain(
@@ -36,23 +39,27 @@ unittest {
     expect(script).to.contain("'remote rm')\n            subs=''\n");
 }
 
+@("Include global help and version flags")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script.count("--help")).to.equal(5);
     expect(script.count("--version")).to.equal(6);
 }
 
+@("Handle commands without options")
 unittest {
     auto script = BashCompletion.generate(new TestProgram("app").command(new TestCommand("go")));
     expect(script).to.contain("subs='go'\n            flags=''\n            opts=''\n");
     expect(script).to.contain("[[ \"  \" == *\" $w \"* ]] && return 0");
 }
 
+@("Recognise the version flag during completion")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script).to.contain("[[ \" --version \" == *\" $w \"* ]] && return 0");
 }
 
+@("Generate typed option completion rules")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script).to.contain("'serve:--format') kind=words; values='json yaml' ;;");
@@ -63,6 +70,7 @@ unittest {
     expect(script).to.not.contain("'serve:--name'");
 }
 
+@("Complete file options through either alias")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go")
         .option("-f, --file [path:file]", "File"));
@@ -70,6 +78,7 @@ unittest {
     expect(script).to.contain("'go:-f'|'go:--file') kind=file ;;");
 }
 
+@("Generate positional argument completion rules")
 unittest {
     auto script = BashCompletion.generate(completionProgram());
     expect(script).to.contain("'serve')\n            case \"$2\" in\n                0) kind=dir ;;\n                *) ;;\n");
@@ -77,12 +86,14 @@ unittest {
     expect(script).to.not.contain("'remote add')\n            case");
 }
 
+@("Complete variadic file arguments")
 unittest {
     auto program = new TestProgram("app").argument("<files:file...>", "Files");
     auto script = BashCompletion.generate(program);
     expect(script).to.contain("'')\n            case \"$2\" in\n                *) kind=file ;;\n");
 }
 
+@("Generate dynamic option and argument completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm"]))
@@ -96,6 +107,7 @@ unittest {
     expect(script).to.contain("<('app' completion suggest -- \"$parameter\" \"$prefix\" 2>/dev/null)");
 }
 
+@("Omit dynamic completion without custom completers")
 unittest {
     expect(BashCompletion.generate(completionProgram())).to.not.contain("kind=dynamic");
 }

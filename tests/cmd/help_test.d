@@ -12,12 +12,14 @@ import cmd.help_command;
 import cmd.program;
 import cmd.test_support;
 
+@("Format usage for a bare program")
 unittest {
     Program program = new TestProgram("app");
     expect(program.usage()).to.equal("app");
     expect(program.usage!true()).to.equal("app");
 }
 
+@("Format usage with positional arguments")
 unittest {
     Program program = new TestProgram("app")
         .argument("<input>", "d")
@@ -27,6 +29,7 @@ unittest {
     expect(program.usage!true().stripAnsi()).to.equal("app <input> [output] [files...]");
 }
 
+@("Distinguish required and optional options in usage")
 unittest {
     Program required = new TestProgram("app").option("-t, --target <n>", "d");
     expect(required.usage()).to.equal("app <options>");
@@ -41,6 +44,7 @@ unittest {
     expect(mixed.usage()).to.equal("app <options>");
 }
 
+@("Format nested usage with compile-time colour selection")
 unittest {
     static string plainUsage(const Command command) @safe pure {
         return command.usage!false();
@@ -70,11 +74,13 @@ unittest {
     expect(optional.usage!true()).to.equal("app " ~ globalOptions ~ " group optional " ~ optionalOptions);
 }
 
+@("Format usage containing options and arguments")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <n>", "d").argument("<input>", "d");
     expect(program.usage()).to.equal("app <options> <input>");
 }
 
+@("Include global flags in program usage")
 unittest {
     Program help = new TestProgram("app").helpOption("-h, --help", "d");
     expect(help.usage()).to.equal("app [options]");
@@ -89,6 +95,7 @@ unittest {
     expect(both.usage()).to.equal("app [options]");
 }
 
+@("Combine global flags and local options in usage")
 unittest {
     Program required = new TestProgram("app").helpOption("-h, --help", "d").option("-t, --target <n>", "d");
     expect(required.usage()).to.equal("app <options>");
@@ -100,12 +107,14 @@ unittest {
     expect(withArgument.usage()).to.equal("app [options] <input>");
 }
 
+@("Include the command placeholder in program usage")
 unittest {
     Program program = new TestProgram("app").helpOption("-h, --help", "d");
     program.command(new TestCommand("sub"));
     expect(program.usage()).to.equal("app [options] <command> ...");
 }
 
+@("Include global and local options in subcommand usage")
 unittest {
     Program program = new TestProgram("app").helpOption("-h, --help", "d");
     auto sub = new TestCommand("sub");
@@ -114,6 +123,7 @@ unittest {
     expect(sub.usage()).to.equal("app [global options] sub [options]");
 }
 
+@("Format usage for a bare subcommand")
 unittest {
     Program program = new TestProgram("app");
     auto sub = new TestCommand("sub");
@@ -122,6 +132,7 @@ unittest {
     expect(sub.usage!true()).to.equal("app sub");
 }
 
+@("Include global options without local options in usage")
 unittest {
     Program program = new TestProgram("app").helpOption("-h, --help", "d");
     auto sub = new TestCommand("sub");
@@ -134,6 +145,7 @@ unittest {
     expect(other.usage()).to.equal("app [global options] other");
 }
 
+@("Format subcommand usage with optional options and arguments")
 unittest {
     Program program = new TestProgram("app");
     auto sub = new TestCommand("sub");
@@ -143,6 +155,7 @@ unittest {
     expect(sub.usage()).to.equal("app sub [options] <name>");
 }
 
+@("Format subcommand usage with required options")
 unittest {
     Program program = new TestProgram("app");
     auto sub = new TestCommand("sub");
@@ -151,6 +164,7 @@ unittest {
     expect(sub.usage()).to.equal("app sub <options>");
 }
 
+@("Format usage for nested commands with global options")
 unittest {
     Program program = new TestProgram("app").helpOption("-h, --help", "d");
     auto remote = new TestCommand("remote");
@@ -162,6 +176,7 @@ unittest {
     expect(add.usage()).to.equal("app [global options] remote add <url>");
 }
 
+@("Include the full command chain in deep usage")
 unittest {
     Program program = new TestProgram("app");
     auto remote = new TestCommand("remote");
@@ -174,6 +189,7 @@ unittest {
     expect(deep.chain.length).to.equal(4);
 }
 
+@("Print help and return success")
 unittest {
     Program program = new TestProgram("app");
     int status = -1;
@@ -182,16 +198,19 @@ unittest {
     expect(output.stripAnsi()).to.equal("Usage:\n  app\n");
 }
 
+@("Print styled usage for a bare program")
 unittest {
     auto output = helpOf(new TestProgram("app"));
     expect(output).to.equal(bold("Usage:") ~ "\n  app\n");
 }
 
+@("Include the program description in help")
 unittest {
     Program program = new TestProgram("app").description("Does things");
     expect(helpOf(program).stripAnsi()).to.equal("Usage:\n  app\n\nDescription:\n  Does things\n");
 }
 
+@("Style help section headings")
 unittest {
     Program program = new TestProgram("app").description("Does things");
     auto output = helpOf(program);
@@ -199,6 +218,7 @@ unittest {
     expect(output).to.contain(bold("Description:"));
 }
 
+@("List required and variadic arguments in help")
 unittest {
     Program program = new TestProgram("app")
         .argument("<input>", "Input file")
@@ -214,6 +234,7 @@ unittest {
     expect(helpOf(program).stripAnsi()).to.equal(expected);
 }
 
+@("List flags and options with defaults in help")
 unittest {
     Program program = new TestProgram("app")
         .option("-q, --quiet", "Quiet")
@@ -229,6 +250,7 @@ unittest {
     expect(helpOf(program).stripAnsi()).to.equal(expected);
 }
 
+@("Include subcommand arguments and options in help")
 unittest {
     auto program = new TestProgram("app");
     auto greet = new TestCommand("greet");
@@ -261,6 +283,7 @@ unittest {
     expect(output).to.contain(bold("Options:"));
 }
 
+@("Print program help with global flags and commands")
 unittest {
     Program program = new TestProgram("app")
         .description("My app")
@@ -290,6 +313,7 @@ unittest {
     expect(helpOf(program).stripAnsi()).to.equal(expected);
 }
 
+@("List the built-in help command")
 unittest {
     Program program = new TestProgram("app");
     program.command(new TestHelpCommand());
@@ -303,12 +327,14 @@ unittest {
     expect(helpOf(program).stripAnsi()).to.equal(expected);
 }
 
+@("List the custom help command description")
 unittest {
     Program program = new TestProgram("app");
     program.command(new TestHelpCommand("Display help"));
     expect(helpOf(program).stripAnsi()).to.contain("  help  Display help\n");
 }
 
+@("Construct a help command in safe pure nothrow code")
 unittest {
     static HelpCommand createCommand(string description) @safe pure nothrow {
         return new HelpCommand(description);
@@ -317,6 +343,7 @@ unittest {
     expect(createCommand("Custom").description()).to.equal("Custom");
 }
 
+@("Set the default and custom help command descriptions")
 unittest {
     auto help = new HelpCommand();
     expect(help.name()).to.equal("help");
@@ -324,6 +351,7 @@ unittest {
     expect(new HelpCommand("Custom").description()).to.equal("Custom");
 }
 
+@("Format usage for the help command")
 unittest {
     Program program = new TestProgram("app");
     auto help = new TestHelpCommand();
@@ -331,6 +359,7 @@ unittest {
     expect(help.usage()).to.equal("app help [command...]");
 }
 
+@("Print program help through the help command")
 unittest {
     Program program = new TestProgram("app").description("App");
     auto build = new TestCommand("build").description("Build it");
@@ -343,6 +372,7 @@ unittest {
     expect(output).to.equal(expected);
 }
 
+@("Print subcommand help through the help command")
 unittest {
     Program program = new TestProgram("app").description("App");
     auto build = new TestCommand("build")
@@ -358,6 +388,7 @@ unittest {
     expect(output).to.not.equal(helpOf(program));
 }
 
+@("Print nested command help through the help command")
 unittest {
     Program program = new TestProgram("app");
     auto remote = new TestCommand("remote").description("Remote");
@@ -372,6 +403,7 @@ unittest {
     expect(output).to.equal(expected);
 }
 
+@("Reject an unknown command passed to help")
 unittest {
     Program program = new TestProgram("app");
     program.command(new TestHelpCommand());
@@ -381,6 +413,7 @@ unittest {
     expect(failure.msg).to.equal("unknown command: nope");
 }
 
+@("Reject an unknown nested command passed to help")
 unittest {
     Program program = new TestProgram("app");
     auto build = new TestCommand("build");
@@ -391,6 +424,7 @@ unittest {
     expect(failure.msg).to.equal("unknown command: nope");
 }
 
+@("Reject the help command when it is not registered")
 unittest {
     Program program = new TestProgram("app");
     program.command(new TestCommand("build"));
@@ -399,6 +433,7 @@ unittest {
     expect(failure.msg).to.equal("unknown command 'help'");
 }
 
+@("Include choice labels and defaults in help")
 unittest {
     Program program = new TestProgram("app")
         .option("-f, --format [fmt:json|yaml]", "Output format", "json")
@@ -416,11 +451,13 @@ unittest {
     expect(helpOf(program).stripAnsi()).to.equal(expected);
 }
 
+@("Use choices instead of parameter names in usage")
 unittest {
     Program program = new TestProgram("app").argument("<format:json|yaml>", "d");
     expect(program.usage()).to.equal("app <json|yaml>");
 }
 
+@("Respect NO_COLOR in help formatting")
 unittest {
     Program program = new TestProgram("app")
         .argument("<input>", "Input")

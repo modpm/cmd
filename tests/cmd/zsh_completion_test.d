@@ -10,6 +10,7 @@ import cmd.program;
 import cmd.test_support;
 import cmd.zsh_completion;
 
+@("Generate and register a complete Zsh script")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.startWith("#compdef my-app\n");
@@ -17,12 +18,14 @@ unittest {
         "if [[ ${funcstack[1]} == _my_app ]]; then\n    _my_app \"$@\"\nelse\n    compdef _my_app 'my-app'\nfi\n");
 }
 
+@("Sanitise program names for Zsh functions")
 unittest {
     auto script = ZshCompletion.generate(new TestProgram("my.app-2").option("-x", "d"));
     expect(script).to.contain("_my_app_2() {");
     expect(script).to.contain("compdef _my_app_2 'my.app-2'");
 }
 
+@("Generate command dispatch for nested subcommands")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.contain("_arguments -C -s -S -A '-*' \\\n");
@@ -34,6 +37,7 @@ unittest {
     expect(script).to.contain("rm) _my_app_4 ;;");
 }
 
+@("Escape descriptions in command suggestions")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.contain(`'serve:Serve files, it'\''s '\''quoted'\'''`);
@@ -41,12 +45,14 @@ unittest {
     expect(script).to.contain("                'rm'\n");
 }
 
+@("Include global help and version flags")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script.count(`'*'{-h,--help}'[Show help]'`)).to.equal(5);
     expect(script.count(`--version[Show version]'`)).to.equal(5);
 }
 
+@("Configure version exclusions for positional arguments")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.contain(`'(- * 1)*--version[Show version]'`);
@@ -54,6 +60,7 @@ unittest {
     expect(script).to.not.contain(`'(- *)`);
 }
 
+@("Generate typed option completion specifications")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.contain(`'*'{-v,--verbose}'[Verbose]'`);
@@ -64,6 +71,7 @@ unittest {
     expect(script).to.contain(`'*--name=[Name]:name: '`);
 }
 
+@("Generate typed positional argument specifications")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
     expect(script).to.contain(`':Document root:_files -/'`);
@@ -72,26 +80,31 @@ unittest {
     expect(script).to.contain(`':Remote name: '`);
 }
 
+@("Format an optional positional argument specification")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go").argument("[name]", "Name"));
     expect(ZshCompletion.generate(program)).to.contain(`'::Name: '`);
 }
 
+@("Generate a fallback for an empty subcommand")
 unittest {
     auto script = ZshCompletion.generate(new TestProgram("app").command(new TestCommand("go")));
     expect(script).to.contain("_app_1() {\n    return 1\n}\n");
 }
 
+@("Escape brackets and colons in option descriptions")
 unittest {
     auto script = ZshCompletion.generate(new TestProgram("app").option("-x, --xx", "Use [a]: b"));
     expect(script).to.contain(`'*'{-x,--xx}'[Use \[a\]\: b]'`);
 }
 
+@("Escape spaces in choice values")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go").argument("<kind:a b|c>", "Kind"));
     expect(ZshCompletion.generate(program)).to.contain(`':Kind:(a\ b c)'`);
 }
 
+@("Generate dynamic option and argument completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm"]))
@@ -110,6 +123,7 @@ unittest {
     expect(script).to.not.contain("(a b)");
 }
 
+@("Omit dynamic completion without custom completers")
 unittest {
     expect(ZshCompletion.generate(completionProgram())).to.not.contain("_suggest");
 }

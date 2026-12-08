@@ -10,6 +10,7 @@ import cmd.option;
 import cmd.program;
 import cmd.test_support;
 
+@("Parse flags by short and long names")
 unittest {
     Program program = new TestProgram("app").option("-v, --verbose", "Verbose");
 
@@ -28,6 +29,7 @@ unittest {
     expect(viaShort.hasFlag("other")).to.equal(false);
 }
 
+@("Count repeated flags and aliases")
 unittest {
     Program program = new TestProgram("app").option("-v, --verbose", "Verbose");
     expect(parseOk(program, "-v", "-v").flag("verbose")).to.equal(2);
@@ -37,6 +39,7 @@ unittest {
     expect(parseOk(program, "-vv", "-v").flag("verbose")).to.equal(3);
 }
 
+@("Parse single-name flags")
 unittest {
     Program program = new TestProgram("app").option("--only-long", "d").option("-s", "d");
     auto parsed = parseOk(program, "--only-long", "-s", "-s");
@@ -48,6 +51,7 @@ unittest {
     expect(parsed.flag("s")).to.equal(2);
 }
 
+@("Parse combined short flags")
 unittest {
     Program program = new TestProgram("app")
         .option("-a, --all", "d")
@@ -64,6 +68,7 @@ unittest {
     expect(counted.flag("c")).to.equal(1);
 }
 
+@("Reject unknown flags and invalid combined option values")
 unittest {
     Program program = new TestProgram("app")
         .option("-a, --all", "d")
@@ -76,6 +81,7 @@ unittest {
     assertFails(program, "missing value for option '-t'", "-tvalue");
 }
 
+@("Reject attached values on flags")
 unittest {
     Program program = new TestProgram("app")
         .option("-a, --all", "d")
@@ -86,6 +92,7 @@ unittest {
     assertFails(program, "unexpected '=' in combined short options '-ab'", "-ab=1");
 }
 
+@("Report unknown options and suggest similar names")
 unittest {
     Program program = new TestProgram("app").option("-v, --verbose", "d");
     assertFails(program, "unknown option '--nope'", "--nope");
@@ -96,6 +103,7 @@ unittest {
     assertFails(program, "unknown option '--verbose2', did you mean '--verbose'?", "--verbose2");
 }
 
+@("Parse separate and attached option values through aliases")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <name>", "Target");
     foreach (args; [["--target", "x"], ["--target=x"], ["-t", "x"], ["-t=x"]]) {
@@ -108,6 +116,7 @@ unittest {
     }
 }
 
+@("Collect repeated option values in order")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <name>", "Target");
     auto parsed = parseOk(program, "--target", "a", "-t", "b", "--target=c", "-t=d");
@@ -116,6 +125,7 @@ unittest {
     expect(parsed.optionList("t")).to.equal(["a", "b", "c", "d"]);
 }
 
+@("Preserve empty values and additional equals signs")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <name>", "Target");
     expect(parseOk(program, "--target=").option("target")).to.equal("");
@@ -126,6 +136,7 @@ unittest {
     expect(parseOk(program, "--target==x").option("target")).to.equal("=x");
 }
 
+@("Treat option-like tokens as separate option values")
 unittest {
     Program program = new TestProgram("app")
         .option("-t, --target <name>", "Target")
@@ -136,6 +147,7 @@ unittest {
     expect(parseOk(program, "-t", "-v").option("t")).to.equal("-v");
 }
 
+@("Parse optional options through short and long names")
 unittest {
     Program program = new TestProgram("app").option("--target [name]", "Target").option("-o [file]", "Out");
     expect(parseOk(program, "--target", "x").option("target")).to.equal("x");
@@ -145,6 +157,7 @@ unittest {
     expect(parseOk(program, "-o", "f").hasOption("-o")).to.equal(true);
 }
 
+@("Reject options with missing values")
 unittest {
     Program program = new TestProgram("app")
         .option("-t, --target <name>", "Target")
@@ -155,11 +168,13 @@ unittest {
     assertFails(program, "missing value for option '--target'", "--target=x", "--target");
 }
 
+@("Reject a missing required option with both names")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <name>", "Target");
     assertFails(program, "missing required option '-t, --target <name>'");
 }
 
+@("Report missing required single-name options")
 unittest {
     Program program = new TestProgram("app").option("--target <name>", "Target");
     assertFails(program, "missing required option '--target <name>'");
@@ -168,6 +183,7 @@ unittest {
     assertFails(shortOnly, "missing required option '-t <name>'");
 }
 
+@("Require every required option")
 unittest {
     Program program = new TestProgram("app")
         .option("-a, --first <x>", "d")
@@ -177,6 +193,7 @@ unittest {
     expect(parseOk(program, "--first", "1", "--second", "2").option("second")).to.equal("2");
 }
 
+@("Apply defaults and leave optional options without defaults absent")
 unittest {
     Program program = new TestProgram("app")
         .option("-p, --port [number]", "Port", "8080")
@@ -194,6 +211,7 @@ unittest {
     expect(missing.msg).to.equal("Option 'config' not found");
 }
 
+@("Override defaults with explicit repeated option values")
 unittest {
     Program program = new TestProgram("app")
         .option("-p, --port [number]", "Port", "8080");
@@ -205,6 +223,7 @@ unittest {
     expect(repeated.optionList("port")).to.equal(["1", "2"]);
 }
 
+@("Store a supplied optional option without a default")
 unittest {
     Program program = new TestProgram("app")
         .option("-c, --config [file]", "Config");
@@ -213,6 +232,7 @@ unittest {
     expect(parsed.option("config")).to.equal("x.toml");
 }
 
+@("Parse required and optional positional arguments")
 unittest {
     Program program = new TestProgram("app")
         .argument("<input>", "Input")
@@ -233,18 +253,21 @@ unittest {
     expect(missing.msg).to.equal("Argument 'output' not found");
 }
 
+@("Reject missing and surplus positional arguments")
 unittest {
     Program program = new TestProgram("app").argument("<input>", "Input");
     assertFails(program, "missing required argument 'input'");
     assertFails(program, "unexpected argument 'b'", "a", "b");
 }
 
+@("Reject positional arguments when none are defined")
 unittest {
     Program program = new TestProgram("app");
     assertFails(program, "unexpected argument 'x'", "x");
     expect(parseOk(program).command is program).to.equal(true);
 }
 
+@("Require all required positional arguments")
 unittest {
     Program program = new TestProgram("app")
         .argument("<a>", "d")
@@ -256,6 +279,7 @@ unittest {
     expect(parsed.argument("b")).to.equal("y");
 }
 
+@("Apply and override a positional argument default")
 unittest {
     Program program = new TestProgram("app")
         .argument("[output]", "Output", "out.txt");
@@ -265,6 +289,7 @@ unittest {
     expect(parseOk(program, "x.txt").argument("output")).to.equal("x.txt");
 }
 
+@("Consume optional arguments before subsequent required arguments")
 unittest {
     Program program = new TestProgram("app")
         .argument("[first]", "d")
@@ -275,6 +300,7 @@ unittest {
     expect(parsed.argument("second")).to.equal("y");
 }
 
+@("Parse required variadic arguments")
 unittest {
     Program program = new TestProgram("app").argument("<files...>", "Files");
     auto many = parseOk(program, "a", "b", "c");
@@ -285,6 +311,7 @@ unittest {
     assertFails(program, "missing required argument 'files'");
 }
 
+@("Parse optional variadic arguments and handle absence")
 unittest {
     Program program = new TestProgram("app").argument("[files...]", "Files");
     auto many = parseOk(program, "a", "b");
@@ -296,6 +323,7 @@ unittest {
     expect(missing.msg).to.equal("Argument 'files' not found");
 }
 
+@("Apply and override variadic argument defaults")
 unittest {
     Program program = new TestProgram("app").argument("[files...]", "Files", "default.txt");
     expect(parseOk(program).argumentList("files")).to.equal(["default.txt"]);
@@ -303,6 +331,7 @@ unittest {
     expect(parseOk(program, "a", "b").argumentList("files")).to.equal(["a", "b"]);
 }
 
+@("Parse fixed arguments followed by a variadic argument")
 unittest {
     Program program = new TestProgram("app")
         .argument("<command>", "d")
@@ -319,6 +348,7 @@ unittest {
     assertFails(program, "missing required argument 'command'");
 }
 
+@("Interleave options with fixed and variadic arguments")
 unittest {
     Program program = new TestProgram("app")
         .option("-v, --verbose", "d")
@@ -332,6 +362,7 @@ unittest {
     expect(parsed.argumentList("files")).to.equal(["b", "c", "d"]);
 }
 
+@("Preserve an empty positional argument")
 unittest {
     Program program = new TestProgram("app").argument("<value>", "d");
     auto parsed = parseOk(program, "");
@@ -339,6 +370,7 @@ unittest {
     expect(parsed.argument("value")).to.equal("");
 }
 
+@("Validate required options before required arguments")
 unittest {
     Program program = new TestProgram("app")
         .option("-t, --target <n>", "d")
@@ -348,6 +380,7 @@ unittest {
     assertFails(program, "missing required option '-t, --target <n>'", "in");
 }
 
+@("Retain the selected program in parsed arguments")
 unittest {
     Program program = new TestProgram("app").option("-t, --target <n>", "d");
     auto parsed = parseOk(program, "-t", "x");
@@ -355,6 +388,7 @@ unittest {
     expect(parsed.program is program).to.equal(true);
 }
 
+@("Parse a selected subcommand with local definitions")
 unittest {
     auto sub = new TestCommand("sub")
         .option("--flag", "d")
@@ -368,6 +402,7 @@ unittest {
     expect(parsed.argument("x")).to.equal("val");
 }
 
+@("Forward flags preceding a subcommand")
 unittest {
     auto sub = new TestCommand("sub")
         .option("--flag", "d")
@@ -380,6 +415,7 @@ unittest {
     expect(parsed.argument("x")).to.equal("val");
 }
 
+@("Require attached option values before a subcommand")
 unittest {
     auto sub = new TestCommand("sub").option("-t, --target <name>", "Target");
     Program program = new TestProgram("app").command(sub);
@@ -394,6 +430,7 @@ unittest {
     assertFails(program, "unknown option '-t' for command 'app'", "-t", "x", "sub");
 }
 
+@("Select sibling commands deterministically with different option arities")
 unittest {
     auto x = new TestCommand("x").option("--target", "Flag").argument("<value>", "Argument");
     auto sub = new TestCommand("sub").option("--target <value>", "Option");
@@ -412,6 +449,7 @@ unittest {
     assertFails(program, "unknown option '--target' for command 'app'", "--target=x", "su");
 }
 
+@("Report unknown subcommands and invalid local arguments")
 unittest {
     auto sub = new TestCommand("sub").argument("<x>", "d");
     Program program = new TestProgram("app").command(sub);
@@ -422,6 +460,7 @@ unittest {
     assertFails(program, "unexpected argument 'b'", "sub", "a", "b");
 }
 
+@("Preserve unknown-option precedence at the current command")
 unittest {
     Program program = new TestProgram("app")
         .option("-v, --verbose", "d")
@@ -436,6 +475,7 @@ unittest {
     assertFails(program, "unknown command '-x'", "--", "-x");
 }
 
+@("Skip consumed option values in unknown-command diagnostics")
 unittest {
     Program program = new TestProgram("app")
         .option("-c, --count <n:int>", "d")
@@ -453,6 +493,7 @@ unittest {
     assertFails(program, "unknown option '-z' for command 'app'", "-vv", "-z", "nope");
 }
 
+@("Report unknown options before or after a resolved command")
 unittest {
     auto sub = new TestCommand("sub");
     Program program = new TestProgram("app").command(sub);
@@ -461,6 +502,7 @@ unittest {
     expect(parseOk(program).command is program).to.equal(true);
 }
 
+@("Isolate definitions belonging to sibling commands")
 unittest {
     auto first = new TestCommand("first").argument("<x>", "d");
     auto second = new TestCommand("second").option("--flag", "d");
@@ -476,6 +518,7 @@ unittest {
     expect(viaSecond.hasArgument("x")).to.equal(false);
 }
 
+@("Parse nested subcommands and their required arguments")
 unittest {
     Program program = new TestProgram("app");
     auto mid = new TestCommand("mid");
@@ -492,6 +535,7 @@ unittest {
     assertFails(program, "missing required argument 'v'", "mid", "leaf");
 }
 
+@("Forward leaf options while respecting intermediate command scope")
 unittest {
     Program program = new TestProgram("app");
     auto mid = new TestCommand("mid").option("--deep", "d");
@@ -506,6 +550,7 @@ unittest {
     assertFails(program, "unknown option '--leaf-flag' for command 'app mid'", "mid", "--leaf-flag", "x", "leaf");
 }
 
+@("Accept canonical integer option values")
 unittest {
     Program program = new TestProgram("app").option("-p, --port <number:int>", "Port");
     foreach (value; ["0", "80", "-1", "65536", "123456789012345678901234567890"]) {
@@ -516,6 +561,7 @@ unittest {
     }
 }
 
+@("Reject invalid integer option values")
 unittest {
     Program program = new TestProgram("app").option("-p, --port <number:int>", "Port");
     foreach (value; ["abc", "", "01", "-0", "1.5", "+1", " 1"]) {
@@ -528,12 +574,14 @@ unittest {
     }
 }
 
+@("Validate every occurrence of a repeated typed option")
 unittest {
     Program program = new TestProgram("app").option("-p, --port [number:int]", "Port");
     expect(parseOk(program, "-p", "1", "-p", "2").optionList("port")).to.equal(["1", "2"]);
     assertFails(program, "invalid value 'x' for option '--port': expected an integer", "-p", "1", "--port", "x");
 }
 
+@("Validate choice option values")
 unittest {
     Program program = new TestProgram("app").option("-f, --format <format:json|yaml>", "Format");
     expect(parseOk(program, "--format", "json").option("format")).to.equal("json");
@@ -544,6 +592,7 @@ unittest {
     assertFails(program, "invalid value '' for option '--format': expected one of: json, yaml", "--format=");
 }
 
+@("Accept file, directory and text option values without filesystem checks")
 unittest {
     Program program = new TestProgram("app")
         .option("--config [path:file]", "Config")
@@ -555,11 +604,13 @@ unittest {
     expect(parsed.option("name")).to.equal("-x");
 }
 
+@("Accept a negative integer as a separate option value")
 unittest {
     Program program = new TestProgram("app").option("-p, --port <number:int>", "Port");
     expect(parseOk(program, "-p", "-5").option("port")).to.equal("-5");
 }
 
+@("Validate integer positional arguments")
 unittest {
     Program program = new TestProgram("app").argument("<count:int>", "Count");
     expect(parseOk(program, "5").argument("count")).to.equal("5");
@@ -568,12 +619,14 @@ unittest {
     assertFails(program, "invalid value '' for argument 'count': expected an integer", "");
 }
 
+@("Validate choice positional arguments")
 unittest {
     Program program = new TestProgram("app").argument("<format:json|yaml>", "Format");
     expect(parseOk(program, "yaml").argument("format")).to.equal("yaml");
     assertFails(program, "invalid value 'xml' for argument 'format': expected one of: json, yaml", "xml");
 }
 
+@("Validate every value of a typed variadic argument")
 unittest {
     Program program = new TestProgram("app").argument("[ids:int...]", "Ids");
     expect(parseOk(program, "1", "2", "3").argumentList("ids")).to.equal(["1", "2", "3"]);
@@ -582,6 +635,7 @@ unittest {
     assertFails(program, "invalid value 'x' for argument 'ids': expected an integer", "1", "2", "x");
 }
 
+@("Validate typed variadic arguments after a fixed argument")
 unittest {
     Program program = new TestProgram("app")
         .argument("<name>", "Name")
@@ -593,6 +647,7 @@ unittest {
     assertFails(program, "invalid value 'x' for argument 'ids': expected an integer", "alice", "1", "x");
 }
 
+@("Validate typed arguments on subcommands")
 unittest {
     auto sub = new TestCommand("sub").argument("<count:int>", "Count");
     Program program = new TestProgram("app").command(sub);
@@ -600,6 +655,7 @@ unittest {
     assertFails(program, "invalid value 'x' for argument 'count': expected an integer", "sub", "x");
 }
 
+@("Treat flags after the option terminator as arguments")
 unittest {
     Program program = new TestProgram("app").option("-v, --verbose", "d").argument("<input>", "d");
     auto parsed = parseOk(program, "--", "-v");
@@ -607,6 +663,7 @@ unittest {
     expect(parsed.hasFlag("verbose")).to.equal(false);
 }
 
+@("Preserve flags parsed before the option terminator")
 unittest {
     Program program = new TestProgram("app").option("-v, --verbose", "d").argument("<input>", "d");
     auto parsed = parseOk(program, "-v", "--", "-x");
@@ -614,6 +671,7 @@ unittest {
     expect(parsed.argument("input")).to.equal("-x");
 }
 
+@("Enforce required arguments around the option terminator")
 unittest {
     Program program = new TestProgram("app").argument("<input>", "d");
     assertFails(program, "missing required argument 'input'", "--");
@@ -621,17 +679,20 @@ unittest {
     expect(parseOk(program, "x", "--").argument("input")).to.equal("x");
 }
 
+@("Accept the option terminator without positional definitions")
 unittest {
     Program program = new TestProgram("app");
     expect(parseOk(program, "--").command is program).to.equal(true);
     assertFails(program, "unexpected argument 'x'", "--", "x");
 }
 
+@("Preserve option-like variadic arguments after the terminator")
 unittest {
     Program program = new TestProgram("app").argument("[files...]", "d");
     expect(parseOk(program, "a", "--", "-b", "--c").argumentList("files")).to.equal(["a", "-b", "--c"]);
 }
 
+@("Treat subsequent terminators as literal arguments")
 unittest {
     Program program = new TestProgram("app").argument("<input>", "d");
     expect(parseOk(program, "--", "--").argument("input")).to.equal("--");
@@ -640,6 +701,7 @@ unittest {
     expect(parseOk(variadic, "a", "--", "--", "b").argumentList("files")).to.equal(["a", "--", "b"]);
 }
 
+@("Enforce required options before the terminator")
 unittest {
     Program program = new TestProgram("app")
         .option("--target <n>", "d")
@@ -650,6 +712,7 @@ unittest {
     assertFails(program, "missing required option '--target <n>'", "--", "a");
 }
 
+@("Consume the option terminator as an option value")
 unittest {
     Program program = new TestProgram("app")
         .option("-v, --verbose", "d")
@@ -661,6 +724,7 @@ unittest {
     expect(parsed.hasArgument("rest")).to.equal(false);
 }
 
+@("Treat help and version flags after the terminator as arguments")
 unittest {
     Program program = new TestProgram("app")
         .helpOption("-h, --help", "d")
@@ -672,6 +736,7 @@ unittest {
     expect(parseOk(program, "--", "--version").argumentList("rest")).to.equal(["--version"]);
 }
 
+@("Resolve subcommands around the option terminator")
 unittest {
     auto sub = new TestCommand("sub").argument("<v>", "d");
     Program program = new TestProgram("app").command(sub);
@@ -685,6 +750,7 @@ unittest {
     assertFails(program, "unknown command '-x'", "--", "-x");
 }
 
+@("Suggest similar flag and option names")
 unittest {
     Program program = new TestProgram("app")
         .helpOption("-h, --help", "d")
@@ -698,6 +764,7 @@ unittest {
     assertFails(program, "unknown option '-x'", "-x");
 }
 
+@("Suggest similar command names")
 unittest {
     Program program = new TestProgram("app")
         .command(new TestCommand("serve"))
@@ -707,6 +774,7 @@ unittest {
     assertFails(program, "unknown command 'deploy'", "deploy");
 }
 
+@("Calculate command suggestions by Unicode code points")
 unittest {
     Program program = new TestProgram("app")
         .command(new TestCommand("go"))
@@ -716,6 +784,7 @@ unittest {
     assertFails(program, "unknown command 'g𐐷', did you mean 'go'?", "g𐐷");
 }
 
+@("Calculate option suggestions by Unicode code points")
 unittest {
     Program program = new TestProgram("app")
         .option("--go", "d")
@@ -724,6 +793,7 @@ unittest {
     assertFails(program, "unknown option '--caf', did you mean '--café'?", "--caf");
 }
 
+@("Resolve option values from the environment, defaults and explicit input")
 unittest {
     auto program = new TestProgram("app");
     program.add(Option.fromString("-p, --port [port:int]", "d", "80").env("CMD_TEST_PORT"));
@@ -748,6 +818,7 @@ unittest {
     expect(parseOk(program, "--port", "9090").option("port")).to.equal("9090");
 }
 
+@("Satisfy a required option through an environment variable")
 unittest {
     auto program = new TestProgram("app");
     program.add(Option.fromString("-t, --token <token>", "d").env("CMD_TEST_TOKEN"));

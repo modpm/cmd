@@ -9,6 +9,7 @@ import cmd.flag;
 import cmd.option;
 import cmd.value_type;
 
+@("Reject invalid option constructor arguments")
 unittest {
     expect({ new Option("t", "target", "name", "d", true, "x"); }).to.throwException!AssertError;
     expect({ new Option(null, null, "name", "d", false); }).to.throwException!AssertError;
@@ -19,6 +20,7 @@ unittest {
     expect({ new Option("t", "target", "a b", "d", false); }).to.throwException!AssertError;
 }
 
+@("Parse a required option with both names")
 unittest {
     auto option = Option.fromString("-o, --output <file>", "Output file");
     expect(option.shortName).to.equal("o");
@@ -29,6 +31,7 @@ unittest {
     expect(option.defaultValue).to.beNull;
 }
 
+@("Parse an optional option with a default")
 unittest {
     auto option = Option.fromString("-o, --output [file]", "Output file", "a.out");
     expect(option.shortName).to.equal("o");
@@ -38,6 +41,7 @@ unittest {
     expect(option.defaultValue).to.equal("a.out");
 }
 
+@("Parse long-only and short-only options")
 unittest {
     auto onlyLong = Option.fromString("--output <file>", "d");
     expect(onlyLong.shortName).to.beNull;
@@ -52,12 +56,14 @@ unittest {
     expect(onlyShort.required).to.equal(false);
 }
 
+@("Trim whitespace around option definitions")
 unittest {
     auto option = Option.fromString("  --output <file>  ", "d");
     expect(option.longName).to.equal("output");
     expect(option.paramName).to.equal("file");
 }
 
+@("Reject malformed option definitions and required defaults")
 unittest {
     expect({ Option.fromString("--output", "d"); }).to.throwException!AssertError;
     expect({ Option.fromString("-o, --output <file> extra", "d"); }).to.throwException!AssertError;
@@ -70,14 +76,17 @@ unittest {
     expect({ Option.fromString("--output <file>", "d", "x"); }).to.throwException!AssertError;
 }
 
+@("Reject multiple short option names")
 unittest {
     expect({ Option.fromString("-a, -b <value>", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject multiple long option names")
 unittest {
     expect({ Option.fromString("--first, --second <value>", "d"); }).to.throwException!AssertError;
 }
 
+@("Format required and optional option names")
 unittest {
     auto required = new Option("o", "output", "file", "d", true);
     expect(required.formattedName()).to.equal("-o, --output <file>");
@@ -89,6 +98,7 @@ unittest {
     expect(optional.formattedName!false(false)).to.equal("-o, --output [file]");
 }
 
+@("Format option names with ANSI styling")
 unittest {
     auto required = new Option("o", "output", "file", "d", true);
     auto colored = required.formattedName!true(false);
@@ -99,6 +109,7 @@ unittest {
     expect(optionalColored.stripAnsi()).to.equal("-o, --output [file]");
 }
 
+@("Format and align single-name options")
 unittest {
     auto onlyLong = new Option(null, "output", "file", "d", true);
     expect(onlyLong.formattedName()).to.equal("--output <file>");
@@ -112,6 +123,7 @@ unittest {
     expect(onlyShort.formattedName!false(true)).to.equal("-o <file>");
 }
 
+@("Format an option through a flag reference")
 unittest {
     Flag flag = new Option("o", "output", "file", "d", true);
     expect(flag.formattedName()).to.equal("-o, --output <file>");
@@ -121,6 +133,7 @@ unittest {
     expect(longOnly.formattedName(true)).to.equal("    --output [file]");
 }
 
+@("Match option names with and without prefixes")
 unittest {
     auto option = new Option("o", "output", "file", "d", true);
     expect(option.matches("--output")).to.equal(true);
@@ -131,6 +144,7 @@ unittest {
     expect(option.matches("-x")).to.equal(false);
 }
 
+@("Compare options by name")
 unittest {
     auto a = new Option("o", "output", "file", "one", true);
     auto b = new Option("o", "output", "file", "two", true);
@@ -148,6 +162,7 @@ unittest {
     expect(a.opEquals(new Flag("o", "output", "one"))).to.equal(false);
 }
 
+@("Use equivalent options as associative array keys")
 unittest {
     auto a = new Option("o", "output", "file", "one", true);
     auto b = new Option("o", "output", "file", "two", false, null);
@@ -164,6 +179,7 @@ unittest {
     expect(values[c]).to.equal(["y"]);
 }
 
+@("Validate typed option defaults")
 unittest {
     auto integer = ValueType.fromString("int");
     auto choice = ValueType.fromString("json|yaml");
@@ -176,6 +192,7 @@ unittest {
         .to.not.throwException!AssertError;
 }
 
+@("Parse built-in option value types")
 unittest {
     expect(Option.fromString("--name <name>", "d").valueType.kind).to.equal(ValueType.Kind.text);
     expect(Option.fromString("--name <name:string>", "d").valueType.kind).to.equal(ValueType.Kind.text);
@@ -183,6 +200,7 @@ unittest {
     expect(Option.fromString("--root <path:dir>", "d").valueType.kind).to.equal(ValueType.Kind.dir);
 }
 
+@("Parse a required integer option")
 unittest {
     auto option = Option.fromString("-p, --port <number:int>", "Port");
     expect(option.shortName).to.equal("p");
@@ -192,6 +210,7 @@ unittest {
     expect(option.required).to.equal(true);
 }
 
+@("Parse an optional choice option with a default")
 unittest {
     auto option = Option.fromString("--format [format:json|yaml|toml]", "Format", "json");
     expect(option.paramName).to.equal("format");
@@ -201,6 +220,7 @@ unittest {
     expect(option.defaultValue).to.equal("json");
 }
 
+@("Reject invalid types and typed defaults")
 unittest {
     expect({ Option.fromString("--port <n:float>", "d"); }).to.throwException!AssertError;
     expect({ Option.fromString("--port <n:json>", "d"); }).to.throwException!AssertError;
@@ -210,6 +230,7 @@ unittest {
     expect({ Option.fromString("--port [n:int]", "d", "80"); }).to.not.throwException!AssertError;
 }
 
+@("Format typed option names and choices")
 unittest {
     expect(Option.fromString("-p, --port <number:int>", "d").formattedName()).to.equal("-p, --port <number>");
     expect(Option.fromString("--config [path:file]", "d").formattedName()).to.equal("--config [path]");
@@ -219,6 +240,7 @@ unittest {
         .to.equal("    --format <json|yaml>");
 }
 
+@("Format typed option names with ANSI styling")
 unittest {
     expect(Option.fromString("-p, --port <number:int>", "d").formattedName!true(false).stripAnsi())
         .to.equal("-p, --port <number>");
@@ -226,6 +248,7 @@ unittest {
         .to.equal("-f, --format [json|yaml]");
 }
 
+@("Register and invoke an option completer")
 unittest {
     auto option = Option.fromString("-f, --file <path>", "File");
     expect(option.hasCompleter()).to.equal(false);
@@ -234,6 +257,7 @@ unittest {
     expect(option.complete("")).to.equal(["a", "b"]);
 }
 
+@("Keep validation independent of option completion")
 unittest {
     auto option = Option.fromString("-k, --kind <kind:x|y>", "Kind").completer((prefix) => ["z"]);
     expect(option.valueType.accepts("x")).to.equal(true);
@@ -241,12 +265,14 @@ unittest {
     expect(option.complete("")).to.equal(["z"]);
 }
 
+@("Pass prefixes to option completers")
 unittest {
     auto option = Option.fromString("-f, --file <path>", "File").completer((prefix) => [prefix ~ "!"]);
     expect(option.complete("ab")).to.equal(["ab!"]);
     expect(option.complete("")).to.equal(["!"]);
 }
 
+@("Accept reordered option names and whitespace around commas")
 unittest {
     foreach (format; ["--output, -o <file>", "-o,--output <file>", "-o,   --output   <file>"]) {
         auto option = Option.fromString(format, "d");
@@ -256,6 +282,7 @@ unittest {
     }
 }
 
+@("Trim whitespace around option parameter names and types")
 unittest {
     auto option = Option.fromString("--format < format : json|yaml >", "d");
     expect(option.paramName).to.equal("format");
@@ -263,6 +290,7 @@ unittest {
     expect(option.valueType.choices).to.equal(["json", "yaml"]);
 }
 
+@("Reject missing or malformed names and parameters")
 unittest {
     expect({ Option.fromString("<file>", "d"); }).to.throwException!AssertError;
     expect({ Option.fromString("-output <file>", "d"); }).to.throwException!AssertError;

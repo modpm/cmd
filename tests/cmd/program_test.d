@@ -10,20 +10,24 @@ import cmd.flag;
 import cmd.program;
 import cmd.test_support;
 
+@("Require a version string before registering a version flag")
 unittest {
     expect({ new Program("app").versionOption("--version", "d"); }).to.throwException!AssertError;
     expect({ new Program("app").versionOption(new Flag(null, "version", "d")); }).to.throwException!AssertError;
 }
 
+@("Print the version and return success")
 unittest {
     auto program = new Program("app").versionString("1.0.0");
     expect(captureStdout({ expect(program.printVersion()).to.equal(0); })).to.equal("1.0.0\n");
 }
 
+@("Reject printing an unset version")
 unittest {
     expect({ new Program("app").printVersion(); }).to.throwException!AssertError;
 }
 
+@("Register a version flag alongside existing flags")
 unittest {
     auto program = new TestProgram("app").versionString("1.0.0").option("-v, --verbose", "d");
     program.versionOption("--version", "d");
@@ -39,26 +43,31 @@ unittest {
     expect(parseOk(program, "-v").hasFlag("verbose")).to.equal(true);
 }
 
+@("Reject a second help flag registration")
 unittest {
     auto program = new Program("app").helpOption("--help", "d");
     expect({ program.helpOption("--assist", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a second version flag registration")
 unittest {
     auto program = new Program("app").versionString("1").versionOption("--version", "d");
     expect({ program.versionOption("--release", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a help flag colliding with a local flag")
 unittest {
     auto program = new Program("app").option("--help", "d");
     expect({ program.helpOption("--help", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a version flag colliding with a local option")
 unittest {
     auto program = new Program("app").versionString("1").option("--version <value>", "d");
     expect({ program.versionOption("--version", "d"); }).to.throwException!AssertError;
 }
 
+@("Report an existing descendant long option in a help collision")
 unittest {
     auto child = new Command("sub").option("--x <n>", "d");
     auto program = new Program("app").command(child);
@@ -67,6 +76,7 @@ unittest {
     expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
+@("Report an existing descendant short flag in a version collision")
 unittest {
     auto child = new Command("sub").option("-x", "d");
     auto program = new Program("app").versionString("1").command(child);
@@ -75,6 +85,7 @@ unittest {
     expect(failure.msg).to.equal("Option '-x' already exists");
 }
 
+@("Report an existing global help flag in a descendant collision")
 unittest {
     auto program = new Program("app").helpOption("--x", "d");
     auto child = new Command("sub");
@@ -84,16 +95,19 @@ unittest {
     expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
+@("Reject a version flag colliding with the help flag")
 unittest {
     auto program = new Program("app").versionString("1").helpOption("-h, --help", "d");
     expect({ program.versionOption("-h, --version", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a help flag colliding with the version flag")
 unittest {
     auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
     expect({ program.helpOption("-h, --version", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject descendant options colliding with global help")
 unittest {
     auto program = new Program("app").helpOption("-h, --help", "d");
     auto child = new Command("sub");
@@ -101,6 +115,7 @@ unittest {
     expect({ child.option("-h, --host <name>", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject descendant flags colliding with global version")
 unittest {
     auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
     auto child = new Command("sub");
@@ -108,12 +123,14 @@ unittest {
     expect({ child.option("-x, --version", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject attaching a child with a help flag collision")
 unittest {
     auto program = new Program("app").helpOption("-h, --help", "d");
     auto child = new Command("sub").option("-h, --host <name>", "d");
     expect({ program.add(child); }).to.throwException!AssertError;
 }
 
+@("Reject attaching a subtree with a version flag collision")
 unittest {
     auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
     auto leaf = new Command("leaf").option("-x, --version", "d");
@@ -121,12 +138,14 @@ unittest {
     expect({ program.add(child); }).to.throwException!AssertError;
 }
 
+@("Reject registering help after a conflicting child option")
 unittest {
     auto child = new Command("sub").option("-h, --host <name>", "d");
     auto program = new Program("app").command(child);
     expect({ program.helpOption("-h, --help", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject registering version after a conflicting descendant option")
 unittest {
     auto leaf = new Command("leaf").option("-x, --version", "d");
     auto child = new Command("sub").command(leaf);
@@ -134,6 +153,7 @@ unittest {
     expect({ program.versionOption("-v, --version", "d"); }).to.throwException!AssertError;
 }
 
+@("Allow sibling commands to reuse non-global option names")
 unittest {
     auto program = new Program("app").helpOption("-h, --help", "d");
     program.command(new Command("first").option("-x, --target", "d"));
@@ -141,6 +161,7 @@ unittest {
         .to.not.throwException!AssertError;
 }
 
+@("Reject global help name collisions containing leading hyphens")
 unittest {
     auto program = new Program("app").versionString("1").helpOption("---help", "d");
     expect({ program.versionOption("---help", "d"); }).to.throwException!AssertError;
@@ -152,6 +173,7 @@ unittest {
     expect({ child.option("---help <n>", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject attaching a subtree with a hyphen-prefixed global version collision")
 unittest {
     auto program = new Program("app").versionString("1").versionOption("---version", "d");
     auto leaf = new Command("leaf").option("---version <n>", "d");
@@ -159,6 +181,7 @@ unittest {
     expect({ program.add(child); }).to.throwException!AssertError;
 }
 
+@("Reject global registration against existing hyphen-prefixed descendant names")
 unittest {
     auto leaf = new Command("leaf").option("---version <n>", "d").option("---help", "d");
     auto child = new Command("sub").command(leaf);

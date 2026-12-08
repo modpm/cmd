@@ -18,11 +18,13 @@ class ProbeSection : Section {
     }
 }
 
+@("Reject a null section title but allow an empty title")
 unittest {
     expect({ new Section(null); }).to.throwException!AssertError;
     expect({ new Section(""); }).to.not.throwException!AssertError;
 }
 
+@("Add terms through fluent section overloads")
 unittest {
     auto section = new Section("Title");
     expect(section.add(Term("a", "first")) is section).to.equal(true);
@@ -33,6 +35,7 @@ unittest {
     expect(section.terms()[1][1]).to.equal("second");
 }
 
+@("Measure the longest term without ANSI sequences")
 unittest {
     expect(new ProbeSection("T").longestTerm()).to.equal(0);
     expect(new ProbeSection("T", null, [Term("ab", "x"), Term("abcd", "y"), Term("abc", "z")]).longestTerm())
@@ -40,6 +43,7 @@ unittest {
     expect(new ProbeSection("T", null, [Term(bold("abc"), "x")]).longestTerm()).to.equal(3);
 }
 
+@("Update the longest term when adding entries")
 unittest {
     auto section = new ProbeSection("T");
     section.add("ab", "x");
@@ -56,6 +60,7 @@ unittest {
     expect(section.longestTerm()).to.equal(12);
 }
 
+@("Add section objects in order")
 unittest {
     auto doc = new Document();
     auto first = new Section("A");
@@ -67,6 +72,7 @@ unittest {
     expect(doc.sections()[1] is second).to.equal(true);
 }
 
+@("Add sections through title-based overloads")
 unittest {
     auto doc = new Document();
     expect(doc.add("A") is doc).to.equal(true);
@@ -82,11 +88,13 @@ unittest {
     expect(doc.sections()[2].terms()[0][0]).to.equal("k");
 }
 
+@("Reject a null title when adding a section")
 unittest {
     auto doc = new Document();
     expect({ doc.add(cast(string) null); }).to.throwException!AssertError;
 }
 
+@("Find sections by exact title")
 unittest {
     auto doc = new Document();
     auto first = new Section("A");
@@ -99,6 +107,7 @@ unittest {
     expect(doc.section("a") is null).to.equal(true);
 }
 
+@("Find styled sections by their plain title")
 unittest {
     auto doc = new Document();
     doc.add(bold("Usage:"), "app");
@@ -109,6 +118,7 @@ unittest {
     expect(doc.section("Usage") is null).to.equal(true);
 }
 
+@("Return the first section with a duplicate title")
 unittest {
     auto doc = new Document();
     auto first = new Section("Same");
@@ -118,6 +128,7 @@ unittest {
     expect(doc.section("Same") is first).to.equal(true);
 }
 
+@("Add terms to a named section")
 unittest {
     auto doc = new Document();
     doc.add("Options:");
@@ -129,6 +140,7 @@ unittest {
     expect(doc.section("Options:").terms()[1][1]).to.equal("second");
 }
 
+@("Add terms to a section with a styled title")
 unittest {
     auto doc = new Document();
     doc.add(bold("Options:"));
@@ -136,6 +148,7 @@ unittest {
     expect(doc.section("Options:").terms().length).to.equal(1);
 }
 
+@("Add terms only to the first matching section")
 unittest {
     auto doc = new Document();
     auto first = new Section("Same");
@@ -147,6 +160,7 @@ unittest {
     expect(second.terms().length).to.equal(0);
 }
 
+@("Reject adding terms to a missing section")
 unittest {
     auto doc = new Document();
     doc.add("A");
@@ -154,29 +168,34 @@ unittest {
     expect({ doc.add("Missing", "a", "b"); }).to.throwException!AssertError;
 }
 
+@("Print nothing for an empty document")
 unittest {
     auto doc = new Document();
     expect(captureStdout({ doc.print(); })).to.equal("");
 }
 
+@("Print a title-only section")
 unittest {
     auto doc = new Document();
     doc.add("Title");
     expect(captureStdout({ doc.print(); })).to.equal("Title\n");
 }
 
+@("Print a section body with indentation")
 unittest {
     auto doc = new Document();
     doc.add("Description:", "Does things");
     expect(captureStdout({ doc.print(); })).to.equal("Description:\n  Does things\n");
 }
 
+@("Print an explicitly empty section body")
 unittest {
     auto doc = new Document();
     doc.add("Title", "");
     expect(captureStdout({ doc.print(); })).to.equal("Title\n  \n");
 }
 
+@("Align terms and descriptions within a section")
 unittest {
     auto doc = new Document();
     doc.add("Commands:", null, [Term("run", "Run it"), Term("build", "Build it")]);
@@ -186,12 +205,14 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal(expected);
 }
 
+@("Print a section containing both a body and terms")
 unittest {
     auto doc = new Document();
     doc.add("Title", "Body", [Term("a", "x")]);
     expect(captureStdout({ doc.print(); })).to.equal("Title\n  Body\n  a" ~ sp(2) ~ "x\n");
 }
 
+@("Print multiple sections with consistent spacing")
 unittest {
     auto doc = new Document();
     doc.add("Usage:", "app run");
@@ -205,6 +226,7 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal(expected);
 }
 
+@("Align terms across sections")
 unittest {
     auto doc = new Document();
     doc.add("A", null, [Term("a", "x")]);
@@ -217,6 +239,7 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal(expected);
 }
 
+@("Ignore ANSI styling when aligning terms")
 unittest {
     auto doc = new Document();
     doc.add(bold("Opts:"), null, [Term(bold("ab"), "x"), Term("abcd", "y")]);
@@ -226,6 +249,7 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal(expected);
 }
 
+@("Separate successive title-only sections")
 unittest {
     auto doc = new Document();
     doc.add("A");
@@ -234,6 +258,7 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal("A\n\nB\n\nC\n");
 }
 
+@("Print terms added through document overloads")
 unittest {
     auto doc = new Document();
     doc.add("Options:");
@@ -245,6 +270,7 @@ unittest {
     expect(captureStdout({ doc.print(); })).to.equal(expected);
 }
 
+@("Print the same document consistently on repeated calls")
 unittest {
     auto doc = new Document();
     doc.add("Title", "Body", [Term("a", "x")]);

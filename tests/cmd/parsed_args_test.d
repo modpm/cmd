@@ -16,6 +16,7 @@ private ParsedArgs blank(const(Command) command) {
     return new ParsedArgs(command, new Program("app"));
 }
 
+@("Return zero for an absent flag")
 unittest {
     auto parsed = blank(new Command("c"));
     auto flag = new Flag("v", "verbose", "d");
@@ -25,6 +26,7 @@ unittest {
     expect(parsed.flag(flag)).to.equal(0);
 }
 
+@("Retrieve flag counts through aliases and const definitions")
 unittest {
     auto parsed = blank(new Command("c"));
     const Flag flag = new Flag("v", "verbose", "d");
@@ -39,6 +41,7 @@ unittest {
     expect(parsed.flag("other")).to.equal(0);
 }
 
+@("Replace flag counts and clear zero-count flags")
 unittest {
     auto parsed = blank(new Command("c"));
     auto flag = new Flag("v", "verbose", "d");
@@ -52,6 +55,7 @@ unittest {
     expect(parsed.flag(flag)).to.equal(0);
 }
 
+@("Retrieve single-name flags")
 unittest {
     auto parsed = blank(new Command("c"));
     auto onlyLong = new Flag(null, "only", "d");
@@ -68,6 +72,7 @@ unittest {
     expect(parsed.flag(onlyShort)).to.equal(2);
 }
 
+@("Reject a short prefix in long-only flag presence checks")
 unittest {
     auto parsed = blank(new Command("c"));
     parsed.setFlag(new Flag(null, "a", "d"), 2);
@@ -76,6 +81,7 @@ unittest {
     expect(parsed.hasFlag("-a")).to.equal(false);
 }
 
+@("Reject a short prefix in long-only flag count lookups")
 unittest {
     auto parsed = blank(new Command("c"));
     parsed.setFlag(new Flag(null, "a", "d"), 2);
@@ -84,6 +90,7 @@ unittest {
     expect(parsed.flag("-a")).to.equal(0);
 }
 
+@("Retrieve option values through aliases and const definitions")
 unittest {
     auto parsed = blank(new Command("c"));
     const Option option = new Option("t", "target", "name", "d", true);
@@ -100,6 +107,7 @@ unittest {
     expect(parsed.hasOption("other")).to.equal(false);
 }
 
+@("Reject assigning the same option twice")
 unittest {
     auto parsed = blank(new Command("c"));
     auto option = new Option("t", "target", "name", "d", true);
@@ -108,6 +116,7 @@ unittest {
     expect({ parsed.setOption(new Option("t", "target", "other", "d", true), ["b"]); }).to.throwException!AssertError;
 }
 
+@("Retrieve single-name options")
 unittest {
     auto parsed = blank(new Command("c"));
     auto onlyLong = new Option(null, "long", "v", "d", false);
@@ -124,6 +133,7 @@ unittest {
     expect(parsed.optionList(onlyShort)).to.equal(["y"]);
 }
 
+@("Prefer the long name when an option definition has both names")
 unittest {
     auto parsed = blank(new Command("c"));
     const Option option = new Option("t", "target", "name", "d", false);
@@ -136,6 +146,7 @@ unittest {
     expect(parsed.optionList(option)).to.equal(["long"]);
 }
 
+@("Retrieve the long-name value without a matching short-name entry")
 unittest {
     auto parsed = blank(new Command("c"));
     const Option option = new Option("t", "target", "name", "d", false);
@@ -144,6 +155,7 @@ unittest {
     expect(parsed.optionList(option)).to.equal(["long"]);
 }
 
+@("Reject a short prefix in long-only option presence checks")
 unittest {
     auto parsed = blank(new Command("c"));
     parsed.setOption(new Option(null, "a", "value", "d", false), ["x"]);
@@ -152,6 +164,7 @@ unittest {
     expect(parsed.hasOption("-a")).to.equal(false);
 }
 
+@("Reject a short prefix in long-only scalar option lookups")
 unittest {
     auto parsed = blank(new Command("c"));
     parsed.setOption(new Option(null, "a", "value", "d", false), ["x"]);
@@ -160,6 +173,7 @@ unittest {
     expect({ parsed.option("-a"); }).to.throwException!AssertError;
 }
 
+@("Reject a short prefix in long-only option list lookups")
 unittest {
     auto parsed = blank(new Command("c"));
     parsed.setOption(new Option(null, "a", "value", "d", false), ["x", "y"]);
@@ -168,6 +182,7 @@ unittest {
     expect({ parsed.optionList("-a"); }).to.throwException!AssertError;
 }
 
+@("Reject lookups of absent option values")
 unittest {
     auto parsed = blank(new Command("c"));
     auto missing = collectException!AssertError(parsed.option("nope"));
@@ -178,6 +193,7 @@ unittest {
     expect(missingList.msg).to.equal("Option 'nope' not found");
 }
 
+@("Reject absent values when looking up option objects")
 unittest {
     auto parsed = blank(new Command("c"));
     auto both = new Option("t", "target", "name", "d", false);
@@ -189,6 +205,7 @@ unittest {
     }
 }
 
+@("Return the first of multiple option values")
 unittest {
     auto parsed = blank(new Command("c"));
     auto option = new Option("t", "target", "name", "d", true);
@@ -197,6 +214,7 @@ unittest {
     expect(parsed.option("-t")).to.equal("first");
 }
 
+@("Retrieve a positional argument by name")
 unittest {
     auto command = new Command("c").argument("<input>", "d");
     auto parsed = blank(command);
@@ -211,6 +229,7 @@ unittest {
     expect(parsed.hasArgument("other")).to.equal(false);
 }
 
+@("Reject assigning the same argument twice")
 unittest {
     auto parsed = blank(new Command("c"));
     auto argument = Argument.fromString("<input>", "d");
@@ -218,6 +237,7 @@ unittest {
     expect({ parsed.setArgument(argument, "again"); }).to.throwException!AssertError;
 }
 
+@("Reject lookups of absent arguments")
 unittest {
     auto parsed = blank(new Command("c"));
     auto missing = collectException!AssertError(parsed.argument("nope"));
@@ -228,6 +248,7 @@ unittest {
     expect(missingList.msg).to.equal("Argument 'nope' not found");
 }
 
+@("Retrieve all values of a variadic argument")
 unittest {
     auto command = new Command("c").argument("<files...>", "d");
     auto parsed = blank(command);
@@ -244,6 +265,7 @@ unittest {
     expect(parsed.variadic).to.equal(["a", "b", "c"]);
 }
 
+@("Reject assigning a nonempty variadic list twice")
 unittest {
     auto command = new Command("c").argument("<files...>", "d");
     auto parsed = blank(command);
@@ -251,6 +273,7 @@ unittest {
     expect({ parsed.setArgumentList(["b"]); }).to.throwException!AssertError;
 }
 
+@("Retrieve a single variadic argument value")
 unittest {
     auto command = new Command("c").argument("<files...>", "d");
     auto parsed = blank(command);
@@ -261,6 +284,7 @@ unittest {
     expect(parsed.argumentList("files")).to.equal(["x"]);
 }
 
+@("Retrieve fixed and variadic arguments together")
 unittest {
     auto command = new Command("c").argument("<input>", "d").argument("<files...>", "d");
     auto parsed = blank(command);

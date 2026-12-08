@@ -10,6 +10,7 @@ import cmd.option;
 import cmd.program;
 import cmd.test_support;
 
+@("Generate and import a Nushell completion module")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.startWith("# nushell completion for my-app\n");
@@ -17,6 +18,7 @@ unittest {
     expect(script).to.contain("}\n\nuse completions-my_app *\n");
 }
 
+@("Export external declarations for the command hierarchy")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.contain("export extern \"my-app\" [\n");
@@ -26,6 +28,7 @@ unittest {
     expect(script).to.contain("export extern \"my-app remote rm\" [\n");
 }
 
+@("Include command descriptions as comments")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.contain("    # Serve files, it's 'quoted'\n    export extern \"my-app serve\" [\n");
@@ -33,6 +36,7 @@ unittest {
     expect(script).to.not.contain("# \n");
 }
 
+@("Include global and local flags in declarations")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script.count("        --help(-h) # Show help\n")).to.equal(5);
@@ -41,6 +45,7 @@ unittest {
     expect(script).to.contain("        --verbose(-v) # Verbose\n");
 }
 
+@("Map option value types to Nushell types")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.contain("        --port(-p): int # Port\n");
@@ -50,6 +55,7 @@ unittest {
     expect(script).to.contain("        --name: string # Name\n");
 }
 
+@("Map positional argument value types to Nushell types")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.contain("        root: directory # Document root\n");
@@ -58,32 +64,38 @@ unittest {
     expect(script).to.contain("        name: string@\"nu-complete my-app remote rm name\" # Remote name\n");
 }
 
+@("Generate completers for choice values")
 unittest {
     auto script = NuCompletion.generate(completionProgram());
     expect(script).to.contain("    def \"nu-complete my-app serve format\" [] {\n        [\"json\" \"yaml\"]\n    }\n");
     expect(script).to.contain("    def \"nu-complete my-app remote rm name\" [] {\n        [\"a\" \"b\"]\n    }\n");
 }
 
+@("Complete optional choice arguments")
 unittest {
     auto program = new TestProgram("app").argument("[shell:a|b]", "Shell");
     expect(NuCompletion.generate(program)).to.contain("        shell?: string@\"nu-complete app shell\" # Shell\n");
 }
 
+@("Sanitise hyphens in positional argument names")
 unittest {
     auto program = new TestProgram("app").argument("<my-file:file>", "File");
     expect(NuCompletion.generate(program)).to.contain("        my_file: path # File\n");
 }
 
+@("Escape double quotes in choice values")
 unittest {
     auto program = new TestProgram("app").argument("<kind:say \"hi\"|b>", "Kind");
     expect(NuCompletion.generate(program)).to.contain(`["say \"hi\"" "b"]`);
 }
 
+@("Flatten multiline descriptions in comments")
 unittest {
     auto program = new TestProgram("app").option("-x, --xx", "line one\nline two");
     expect(NuCompletion.generate(program)).to.contain("        --xx(-x) # line one line two\n");
 }
 
+@("Generate single-name options without global flags")
 unittest {
     auto script = NuCompletion.generate(new TestProgram("app").option("-x", "Short only").option("--yy", "Long only"));
     expect(script).to.contain("        -x # Short only\n");
@@ -92,6 +104,7 @@ unittest {
     expect(script).to.not.contain("--version");
 }
 
+@("Generate dynamic option and argument completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm"]))
@@ -110,6 +123,7 @@ unittest {
     expect(script).to.not.contain("[\"a\" \"b\"]");
 }
 
+@("Preserve value types for dynamic completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .option("--count <count:int>", "Count", (prefix) => ["1"])
@@ -121,6 +135,7 @@ unittest {
     expect(script).to.contain("--dir: directory@\"nu-complete app install dir\" # Dir\n");
 }
 
+@("Omit dynamic completion without custom completers")
 unittest {
     expect(NuCompletion.generate(completionProgram())).to.not.contain("suggest");
 }

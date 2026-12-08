@@ -13,17 +13,20 @@ import cmd.parsed_args;
 import cmd.program;
 import cmd.test_support;
 
+@("Reject empty command and program names")
 unittest {
     expect({ new Command(""); }).to.throwException!AssertError;
     expect({ new Program(""); }).to.throwException!AssertError;
 }
 
+@("Include the program in its own command chain")
 unittest {
     auto program = new Program("app");
     expect(program.chain.length).to.equal(1);
     expect(program.chain[0] is program).to.equal(true);
 }
 
+@("Attach a child and initialise its command chain")
 unittest {
     auto program = new Program("app");
     auto child = new Command("child");
@@ -34,6 +37,7 @@ unittest {
     expect(child.chain[1] is child).to.equal(true);
 }
 
+@("Return the parent when registering a subcommand")
 unittest {
     auto program = new Program("app");
     auto child = new Command("child");
@@ -41,6 +45,7 @@ unittest {
     expect(child.chain.length).to.equal(2);
 }
 
+@("Build command chains through successive registration")
 unittest {
     auto program = new Program("app");
     auto a = new Command("a");
@@ -57,6 +62,7 @@ unittest {
     expect(c.chain[3] is c).to.equal(true);
 }
 
+@("Update chains when attaching a prebuilt subtree")
 unittest {
     auto program = new Program("app");
     auto a = new Command("a");
@@ -70,6 +76,7 @@ unittest {
     expect(b.chain[2] is b).to.equal(true);
 }
 
+@("Reject duplicate subcommand names and instances")
 unittest {
     auto program = new Program("app");
     auto child = new Command("child");
@@ -79,6 +86,7 @@ unittest {
     expect({ program.add(new Command("other")); }).to.not.throwException!AssertError;
 }
 
+@("Reject subcommands already owned by another parent")
 unittest {
     auto other = new Program("other");
     auto child = new Command("child");
@@ -87,11 +95,13 @@ unittest {
     expect({ program.add(child); }).to.throwException!AssertError;
 }
 
+@("Reject a command as its own child")
 unittest {
     auto command = new Command("c");
     expect({ command.add(command); }).to.throwException!AssertError;
 }
 
+@("Reject a cycle between two commands")
 unittest {
     auto a = new Command("a");
     auto b = new Command("b");
@@ -99,6 +109,7 @@ unittest {
     expect({ b.add(a); }).to.throwException!AssertError;
 }
 
+@("Reject a cycle through deeper descendants")
 unittest {
     auto a = new Command("a");
     auto b = new Command("b");
@@ -108,6 +119,7 @@ unittest {
     expect({ c.add(a); }).to.throwException!AssertError;
 }
 
+@("Reject mixing positional arguments and subcommands")
 unittest {
     auto command = new Command("c").argument("<a>", "d");
     expect({ command.add(new Command("sub")); }).to.throwException!AssertError;
@@ -118,6 +130,7 @@ unittest {
     expect({ holder.add(Argument.fromString("<a>", "d")); }).to.throwException!AssertError;
 }
 
+@("Reject duplicate argument names")
 unittest {
     auto command = new Command("c").argument("<a>", "d");
     expect({ command.argument("<a>", "d"); }).to.throwException!AssertError;
@@ -125,11 +138,13 @@ unittest {
     expect({ command.argument("<b>", "d"); }).to.not.throwException!AssertError;
 }
 
+@("Reject arguments following a variadic argument")
 unittest {
     auto command = new Command("c").argument("[ids:int...]", "Ids");
     expect({ command.argument("<name>", "Name"); }).to.throwException!AssertError;
 }
 
+@("Reject invalid argument format strings")
 unittest {
     auto command = new Command("c");
     expect({ command.argument("a", "d"); }).to.throwException!AssertError;
@@ -137,6 +152,7 @@ unittest {
     expect({ command.argument("<a>", "d", "x"); }).to.throwException!AssertError;
 }
 
+@("Preserve program subtype and definition identity with object builders")
 unittest {
     auto program = new TestProgram("app");
     auto option = new Option("o", "output", "file", "Output", true);
@@ -159,6 +175,7 @@ unittest {
     expect(parsed.argument("input")).to.equal("in.txt");
 }
 
+@("Preserve command subtype and definition identity with object builders")
 unittest {
     auto command = new TestCommand("sub");
     auto option = new Option("o", "output", "file", "Output", true);
@@ -183,6 +200,7 @@ unittest {
     expect(parsed.argument("input")).to.equal("in.txt");
 }
 
+@("Reject local name collisions with object builders")
 unittest {
     auto command = new Command("c")
         .option(new Option("o", "output", "file", "Output", true))
@@ -193,6 +211,7 @@ unittest {
     expect({ command.flag(new Flag("x", "output", "Other")); }).to.throwException!AssertError;
 }
 
+@("Reject global help collisions with object builders")
 unittest {
     auto command = new Command("c");
     auto program = new Program("app").helpOption("-h, --help", "Help").command(command);
@@ -200,6 +219,7 @@ unittest {
     expect({ command.flag(new Flag("x", "help", "Other")); }).to.throwException!AssertError;
 }
 
+@("Enforce argument constraints with object builders")
 unittest {
     auto command = new Command("c").argument(new Argument("input", true, false, "Input"));
     expect({ command.argument(new Argument("input", false, false, "Other")); }).to.throwException!AssertError;
@@ -210,6 +230,7 @@ unittest {
     expect({ parent.argument(new Argument("input", true, false, "Input")); }).to.throwException!AssertError;
 }
 
+@("Reject duplicate short option names")
 unittest {
     auto command = new Command("c").option("-t, --target <n>", "d");
     expect({ command.option("-t, --other <n>", "d"); }).to.throwException!AssertError;
@@ -218,6 +239,7 @@ unittest {
     expect({ command.option("-x, --other <n>", "d"); }).to.not.throwException!AssertError;
 }
 
+@("Reject duplicate long option names")
 unittest {
     auto command = new Command("c").option("--target <n>", "d");
     expect({ command.option("--target [n]", "d"); }).to.throwException!AssertError;
@@ -225,6 +247,7 @@ unittest {
     expect({ command.option("--another <n>", "d"); }).to.not.throwException!AssertError;
 }
 
+@("Reject duplicate short flag names")
 unittest {
     auto command = new Command("c").option("-v, --verbose", "d");
     expect({ command.option("-v, --other", "d"); }).to.throwException!AssertError;
@@ -233,31 +256,37 @@ unittest {
     expect({ command.option("-x, --other", "d"); }).to.not.throwException!AssertError;
 }
 
+@("Reject duplicate long flag names")
 unittest {
     auto command = new Command("c").option("--verbose", "d");
     expect({ command.option("--verbose", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject an option sharing a short flag name")
 unittest {
     auto command = new Command("c").option("-t, --target", "d");
     expect({ command.option("-t, --other <n>", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject an option sharing a long flag name")
 unittest {
     auto command = new Command("c").option("-t, --target", "d");
     expect({ command.option("-x, --target <n>", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a flag sharing a short option name")
 unittest {
     auto command = new Command("c").option("-t, --target <n>", "d");
     expect({ command.option("-t, --other", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject a flag sharing a long option name")
 unittest {
     auto command = new Command("c").option("-t, --target <n>", "d");
     expect({ command.option("-x, --target", "d"); }).to.throwException!AssertError;
 }
 
+@("Report the existing short flag in a cross-prefix collision")
 unittest {
     auto command = new Command("c").option("-x", "d");
     auto failure = collectException!AssertError(command.option("--x <n>", "d"));
@@ -265,6 +294,7 @@ unittest {
     expect(failure.msg).to.equal("Option '-x' already exists");
 }
 
+@("Report the existing long option in a cross-prefix collision")
 unittest {
     auto command = new Command("c").option("--x <n>", "d");
     auto failure = collectException!AssertError(command.option("-x", "d"));
@@ -272,18 +302,21 @@ unittest {
     expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
+@("Reject duplicate options with leading hyphens in long names")
 unittest {
     auto command = new Command("c").option("---target <n>", "d");
     expect({ command.option("---target [n]", "d"); }).to.throwException!AssertError;
     expect({ command.option("---target", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject duplicate flags with leading hyphens in long names")
 unittest {
     auto command = new Command("c").option("---target", "d");
     expect({ command.option("---target", "d"); }).to.throwException!AssertError;
     expect({ command.option("---target <n>", "d"); }).to.throwException!AssertError;
 }
 
+@("Distinguish long names containing leading hyphens")
 unittest {
     auto program = new TestProgram("app")
         .option("--target", "d")
@@ -295,16 +328,19 @@ unittest {
     expect(parsed.option("----target")).to.equal("one");
 }
 
+@("Accept non-conflicting flag and option names")
 unittest {
     auto command = new Command("c").option("-v, --verbose", "d");
     expect({ command.option("-t, --target <n>", "d"); }).to.not.throwException!AssertError;
 }
 
+@("Reject a default for a required option")
 unittest {
     auto command = new Command("c");
     expect({ command.option("-t, --target <n>", "d", "x"); }).to.throwException!AssertError;
 }
 
+@("Resolve command names within the hierarchy")
 unittest {
     auto program = new Program("app");
     auto a = new Command("a");
@@ -324,6 +360,7 @@ unittest {
     expect(c.findCommand("a") is null).to.equal(true);
 }
 
+@("Resolve commands relative to an explicit root")
 unittest {
     auto program = new Program("app");
     auto a = new Command("a");
@@ -344,6 +381,7 @@ unittest {
     expect(a.findCommand("b", program) is b).to.equal(true);
 }
 
+@("Resolve sibling commands independently")
 unittest {
     auto program = new Program("app");
     auto first = new Command("first");
@@ -354,17 +392,20 @@ unittest {
     expect(program.findCommand("second") is second).to.equal(true);
 }
 
+@("Print an error to stderr")
 unittest {
     auto command = new Command("c");
     expect(captureStderr({ command.error("something broke"); })).to.equal("error: something broke\n");
 }
 
+@("Print empty and successive error messages")
 unittest {
     auto command = new Command("c");
     expect(captureStderr({ command.error(""); })).to.equal("error: \n");
     expect(captureStderr({ command.error("a"); command.error("b"); })).to.equal("error: a\nerror: b\n");
 }
 
+@("Require a program for orphan command usage and help")
 unittest {
     auto orphan = new Command("orphan");
     expect({ orphan.usage(); }).to.throwException!AssertError;
@@ -372,6 +413,7 @@ unittest {
     expect({ orphan.printHelp(); }).to.throwException!AssertError;
 }
 
+@("Require a program for usage and help of an unattached subtree")
 unittest {
     auto root = new Command("root");
     auto child = new Command("child");
@@ -381,6 +423,7 @@ unittest {
     expect({ child.printHelp(); }).to.throwException!AssertError;
 }
 
+@("Run the program action with parsed options")
 unittest {
     int seen = 0;
     Program program = new TestProgram("app")
@@ -393,6 +436,7 @@ unittest {
     expect(seen).to.equal(5);
 }
 
+@("Run a subcommand action with parsed arguments")
 unittest {
     string received;
     string commandName;
@@ -412,6 +456,7 @@ unittest {
     expect(runArgs(program)).to.equal(99);
 }
 
+@("Print program help when no action is selected")
 unittest {
     Program program = new TestProgram("app");
     program.command(new TestCommand("sub"));
@@ -422,6 +467,7 @@ unittest {
     expect(output).to.equal(expected);
 }
 
+@("Print subcommand help when no action is selected")
 unittest {
     auto sub = new TestCommand("sub").description("Sub command");
     Program program = new TestProgram("app");
@@ -433,12 +479,14 @@ unittest {
     expect(output).to.equal(expected);
 }
 
+@("Run a program repeatedly with the same action")
 unittest {
     Program program = new TestProgram("app").action((args) => 4);
     expect(runArgs(program)).to.equal(4);
     expect(runArgs(program)).to.equal(4);
 }
 
+@("Return the action's status based on parsed arguments")
 unittest {
     Program program = new TestProgram("app")
         .argument("<value>", "Value")
@@ -447,6 +495,7 @@ unittest {
     expect(runArgs(program, "nope")).to.equal(1);
 }
 
+@("Report parse errors before running an action")
 unittest {
     Program program = new TestProgram("app").argument("<value>", "Value");
     auto failure = collectCliExit({ runArgs(program); });
@@ -455,6 +504,7 @@ unittest {
     expect(failure.msg).to.equal("missing required argument 'value'");
 }
 
+@("Register option and argument completers on a command subtype")
 unittest {
     auto command = new TestCommand("deploy")
         .option("-r, --registry <name>", "Registry", (prefix) => ["npm"])
@@ -471,6 +521,7 @@ unittest {
     expect(command.arguments[1].complete("")).to.equal(["1.0", "2.0"]);
 }
 
+@("Register option and argument completers on a program subtype")
 unittest {
     Program program = new TestProgram("app")
         .option("-r, --registry <name>", "Registry", (prefix) => ["npm"])
