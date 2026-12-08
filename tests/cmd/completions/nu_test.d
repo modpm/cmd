@@ -1,11 +1,11 @@
-module cmd.nu_completion_test;
+module cmd.completions.nu_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
-import cmd.nu_completion;
 import cmd.argument;
+import cmd.completions.nu;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;

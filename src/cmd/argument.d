@@ -104,11 +104,11 @@ public @safe class Argument {
         return this;
     }
 
-    package bool hasCompleter() const pure nothrow @nogc {
+    package(cmd) bool hasCompleter() const pure nothrow @nogc {
         return completer_ !is null;
     }
 
-    package string[] complete(string prefix) const @system in (hasCompleter()) {
+    package(cmd) string[] complete(string prefix) const @system in (hasCompleter()) {
         return completer_(prefix);
     }
 

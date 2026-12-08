@@ -299,11 +299,11 @@ void main(string[] args)
 
 ## Built-in Help Command
 
-Enable `help` as a subcommand using [`HelpCommand`](https://modpm.github.io/cmd/cmd.help_command.HelpCommand.html):
+Enable `help` as a subcommand using [`HelpCommand`](https://modpm.github.io/cmd/cmd.commands.help.HelpCommand.html):
 
 ```d
 // …
-import cmd.help_command;
+import cmd.commands.help;
 
 new Program("myapp")
     .description("My CLI application")
@@ -322,11 +322,11 @@ myapp help deploy  # Show help for deploy command
 
 ## Shell Completion
 
-Add [`CompletionCommand`](https://modpm.github.io/cmd/cmd.completion_command.CompletionCommand.html) to provide a `completion` command that generates completion scripts:
+Add [`CompletionCommand`](https://modpm.github.io/cmd/cmd.commands.completion.CompletionCommand.html) to provide a `completion` command that generates completion scripts:
 
 ```d
 // …
-import cmd.completion_command;
+import cmd.commands.completion;
 
 new Program("myapp")
     .command(new CompletionCommand())

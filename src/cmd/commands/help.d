@@ -1,4 +1,4 @@
-module cmd.help_command;
+module cmd.commands.help;
 
 import cmd.command;
 

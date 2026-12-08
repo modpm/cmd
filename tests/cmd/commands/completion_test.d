@@ -1,4 +1,4 @@
-module cmd.completion_command_test;
+module cmd.commands.completion_test;
 
 import std.algorithm : canFind;
 import std.array : join;
@@ -7,7 +7,7 @@ import std.process : environment;
 import fluent.asserts;
 
 import cmd.argument;
-import cmd.completion_command;
+import cmd.commands.completion;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;

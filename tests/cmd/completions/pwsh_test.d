@@ -1,13 +1,13 @@
-module cmd.pwsh_completion_test;
+module cmd.completions.pwsh_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
 import cmd.argument;
+import cmd.completions.pwsh;
 import cmd.option;
 import cmd.program;
-import cmd.pwsh_completion;
 import cmd.test_support;
 
 @("Generate and register a PowerShell completion script")

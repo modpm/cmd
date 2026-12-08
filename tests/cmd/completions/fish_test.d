@@ -1,11 +1,11 @@
-module cmd.fish_completion_test;
+module cmd.completions.fish_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
-import cmd.fish_completion;
 import cmd.argument;
+import cmd.completions.fish;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;

@@ -26,10 +26,10 @@ import cmd.value_type;
 public @safe class Command {
     private immutable string name_;
     private string description_;
-    package Flag[] flags;
-    package Option[] options;
-    package Argument[] arguments;
-    package Command[] subcommands;
+    package(cmd) Flag[] flags;
+    package(cmd) Option[] options;
+    package(cmd) Argument[] arguments;
+    package(cmd) Command[] subcommands;
 
     /** Chain of commands leading to this command. */
     public Command[] chain = null;

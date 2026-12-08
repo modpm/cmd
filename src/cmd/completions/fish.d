@@ -1,4 +1,4 @@
-module cmd.fish_completion;
+module cmd.completions.fish;
 
 import std.algorithm;
 import std.array;
@@ -12,8 +12,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-package final class FishCompletion {
-    package static string generate(const(Program) program) {
+package(cmd) final class FishCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "'" ~ text.replace("\\", "\\\\").replace("'", "\\'") ~ "'";
         }

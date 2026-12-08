@@ -1,14 +1,14 @@
-module cmd.zsh_completion_test;
+module cmd.completions.zsh_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
 import cmd.argument;
+import cmd.completions.zsh;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;
-import cmd.zsh_completion;
 
 @("Generate and register a complete Zsh script")
 unittest {

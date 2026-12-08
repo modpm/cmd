@@ -1,4 +1,4 @@
-module cmd.pwsh_completion;
+module cmd.completions.pwsh;
 
 import std.algorithm;
 import std.array;
@@ -10,8 +10,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-package final class PwshCompletion {
-    package static string generate(const(Program) program) {
+package(cmd) final class PwshCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             string result = "'";
             foreach (dchar c; text.replace("\r", "").replace("\n", " "))

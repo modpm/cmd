@@ -12,7 +12,7 @@ import core.sys.posix.unistd : close, dup, dup2;
 import fluent.asserts;
 
 import cmd.command;
-import cmd.help_command;
+import cmd.commands.help;
 import cmd.parsed_args;
 import cmd.program;
 

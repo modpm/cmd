@@ -1,4 +1,4 @@
-module cmd.help_test;
+module cmd.commands.help_test;
 
 import std.array : join;
 import std.exception : collectException;
@@ -8,7 +8,7 @@ import fluent.asserts;
 
 import cmd.ansi;
 import cmd.command;
-import cmd.help_command;
+import cmd.commands.help;
 import cmd.program;
 import cmd.test_support;
 

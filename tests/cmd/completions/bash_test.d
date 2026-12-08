@@ -1,11 +1,11 @@
-module cmd.bash_completion_test;
+module cmd.completions.bash_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
-import cmd.bash_completion;
 import cmd.argument;
+import cmd.completions.bash;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;

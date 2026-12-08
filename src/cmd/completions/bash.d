@@ -1,4 +1,4 @@
-module cmd.bash_completion;
+module cmd.completions.bash;
 
 import std.algorithm;
 import std.array;
@@ -12,8 +12,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-package final class BashCompletion {
-    package static string generate(const(Program) program) {
+package(cmd) final class BashCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "'" ~ text.replace("'", "'\\''") ~ "'";
         }

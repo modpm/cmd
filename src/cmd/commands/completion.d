@@ -1,4 +1,4 @@
-module cmd.completion_command;
+module cmd.commands.completion;
 
 import std.algorithm;
 import std.array;
@@ -9,13 +9,13 @@ import std.process;
 import std.stdio;
 import std.string : lastIndexOf;
 
-import cmd.bash_completion;
 import cmd.command;
-import cmd.fish_completion;
-import cmd.nu_completion;
+import cmd.completions.bash;
+import cmd.completions.fish;
+import cmd.completions.nu;
+import cmd.completions.pwsh;
+import cmd.completions.zsh;
 import cmd.program;
-import cmd.pwsh_completion;
-import cmd.zsh_completion;
 
 /**
  * Command to generate shell completion scripts and to provide dynamic suggestions to them.
