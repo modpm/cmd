@@ -91,7 +91,6 @@ public @safe class Flag {
             ~ (longName !is null ? "--" ~ longName : "");
     }
 
-    /** Checks whether the given raw declaration name is used by this flag. */
     package bool hasName(string name) const pure nothrow @nogc {
         return name.length != 0 && (name == shortName || name == longName);
     }

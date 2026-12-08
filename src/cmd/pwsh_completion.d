@@ -10,14 +10,7 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-/** Generator of PowerShell completion scripts. */
 package final class PwshCompletion {
-    /**
-     * Generates a PowerShell completion script for the program and all its subcommands.
-     *
-     * Params:
-     *   program = Program to generate the script for.
-     */
     package static string generate(const(Program) program) {
         string quote(string text) {
             string result = "'";
