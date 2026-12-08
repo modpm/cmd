@@ -121,7 +121,7 @@ public @safe class Flag {
 
     public override bool opEquals(Object o) const pure nothrow {
         if (auto other = cast(Flag) o)
-            return this.formattedName() == other.formattedName();
+            return formattedName() == other.formattedName();
         return false;
     }
 }

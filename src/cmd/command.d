@@ -43,7 +43,7 @@ public @safe class Command {
      */
     public this(string name) pure nothrow @nogc
     in (!name.empty(), "Command name must be non-empty") {
-        this.name_ = name;
+        name_ = name;
         action_ = (args) => args.command.printHelp();
     }
 
@@ -110,18 +110,18 @@ public @safe class Command {
 
     /** Gets the name of the command. */
     public string name() const pure nothrow @nogc {
-        return this.name_;
+        return name_;
     }
 
     /** Sets the description of the command */
     public Self description(this Self)(string description) pure nothrow @nogc {
-        this.description_ = description;
+        description_ = description;
         return cast(Self) this;
     }
 
     /** Gets the description of the command */
     public string description() const pure nothrow @nogc {
-        return this.description_;
+        return description_;
     }
 
     /**
@@ -281,7 +281,7 @@ public @safe class Command {
     in (arguments.empty(), "Cannot add subcommands to a command that has arguments")
     in (findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists")
     in (!conflictsWithGlobalOptions(cmd), "Subcommand contains an option with a name already used by a global option") {
-        cmd.link(this.chain);
+        cmd.link(chain);
         subcommands ~= cmd;
         return cast(Self) this;
     }
@@ -440,7 +440,7 @@ public @safe class Command {
      *   action = Delegate to execute when command runs.
      */
     public Self action(this Self)(int delegate(ParsedArgs) @system action) pure nothrow @nogc {
-        this.action_ = action;
+        action_ = action;
         return cast(Self) this;
     }
 
@@ -553,7 +553,7 @@ public @safe class Command {
 
     /** Prints an error message to stderr and exits with status. */
     public noreturn error(string description, int status) const {
-        this.error(description);
+        error(description);
         trustedExit(status);
     }
 

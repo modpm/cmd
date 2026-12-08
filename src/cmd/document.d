@@ -20,7 +20,7 @@ public @safe class Section {
     public immutable string body;
 
     /** Terms and definitions associated with the section. */
-    protected Term[] terms_;
+    protected Term[] termsList;
 
     /** The length of the longest term. */
     protected size_t longest = 0;
@@ -37,18 +37,18 @@ public @safe class Section {
     in (title !is null, "Section title cannot be null") {
         this.title = title;
         this.body = body;
-        this.terms_ = terms;
+        termsList = terms;
         longest = !terms.empty() ? terms.map!(t => t[0].stripAnsi().length).maxElement() : 0;
     }
 
     /** Terms and definitions associated with the section. */
     public const(Term[]) terms() const pure nothrow @nogc {
-        return terms_;
+        return termsList;
     }
 
     /** Adds a term to the section. */
     public Section add(Term term) {
-        terms_ ~= term;
+        termsList ~= term;
         longest = max(longest, term[0].stripAnsi().length);
         return this;
     }
@@ -61,7 +61,7 @@ public @safe class Section {
      *   definition = Definition text.
      */
     public Section add(string term, string definition) {
-        return this.add(Term(term, definition));
+        return add(Term(term, definition));
     }
 }
 
@@ -70,11 +70,11 @@ public @safe class Section {
  */
 public @safe class Document {
     /** Sections associated with this document. */
-    protected Section[] sections_;
+    protected Section[] sectionsList;
 
     /** Constructs a new document. */
     public this() pure nothrow @nogc {
-        sections_ = [];
+        sectionsList = [];
     }
 
     /**
@@ -93,12 +93,12 @@ public @safe class Document {
 
     /** Gets the sections associated with this document. */
     public const(Section[]) sections() const pure nothrow @nogc {
-        return sections_;
+        return sectionsList;
     }
 
     /** Adds a section to this document. */
     public Document add(Section section) pure nothrow {
-        sections_ ~= section;
+        sectionsList ~= section;
         return this;
     }
 
@@ -116,7 +116,7 @@ public @safe class Document {
 
     /** Adds a term to a section matching the specified title (ANSI is stripped for matching). */
     public Document add(string section, Term term) {
-        auto sections = sections_.find!(s => s.title.stripAnsi() == section.stripAnsi());
+        auto sections = sectionsList.find!(s => s.title.stripAnsi() == section.stripAnsi());
         assert(!sections.empty(), "Could not find section " ~ section);
         sections.front().add(term);
         return this;
@@ -124,7 +124,7 @@ public @safe class Document {
 
     /** Adds a term to a section matching the specified title (ANSI is stripped for matching). */
     public Document add(string section, string term, string definition) {
-        return this.add(section, Term(term, definition));
+        return add(section, Term(term, definition));
     }
 
     /**
@@ -133,8 +133,8 @@ public @safe class Document {
     public void print() const {
         const longest = sections().empty() ? 0 : sections().map!(s => s.longest).maxElement();
 
-        for (size_t i = 0; i < sections_.length; ++i) {
-            const section = sections_[i];
+        for (size_t i = 0; i < sectionsList.length; ++i) {
+            const section = sectionsList[i];
             writeln(section.title);
             if (section.body !is null)
                 writeln("  " ~ section.body);
@@ -146,7 +146,7 @@ public @safe class Document {
                     ~ term[1]
                 );
             }
-            if (i + 1 < sections_.length)
+            if (i + 1 < sectionsList.length)
                 writeln();
         }
     }

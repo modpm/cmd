@@ -100,7 +100,7 @@ public @safe class Argument {
      *            them by the prefix, so returning more than the matching ones is fine.
      */
     public Argument completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
-        this.completer_ = source;
+        completer_ = source;
         return this;
     }
 

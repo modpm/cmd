@@ -29,14 +29,14 @@ public final @safe class ParsedArgs {
 
     /** Checks whether the given flag name is present. */
     public bool hasFlag(string name) const pure nothrow {
-        return this.flag(name) > 0;
+        return flag(name) > 0;
     }
 
     /** Checks whether the given flag is present. */
     public bool hasFlag(const Flag flag) const pure nothrow {
         if (flag.longName !is null)
-            return this.hasFlag("--" ~ flag.longName);
-        return this.hasFlag("-" ~ flag.shortName);
+            return hasFlag("--" ~ flag.longName);
+        return hasFlag("-" ~ flag.shortName);
     }
 
     /** Returns the number of times the flag with the given name was passed. */
@@ -66,8 +66,8 @@ public final @safe class ParsedArgs {
     /** Checks whether the given option is present. */
     public bool hasOption(const Option option) const pure nothrow {
         if (option.longName !is null)
-            return this.hasOption("--" ~ option.longName);
-        return this.hasOption("-" ~ option.shortName);
+            return hasOption("--" ~ option.longName);
+        return hasOption("-" ~ option.shortName);
     }
 
     /**
@@ -76,7 +76,7 @@ public final @safe class ParsedArgs {
      * Precondition: hasOption(name) must be true.
      */
     public string option(string name) const pure nothrow {
-        return this.optionList(name).front();
+        return optionList(name).front();
     }
 
     /**
@@ -102,8 +102,8 @@ public final @safe class ParsedArgs {
      */
     public const(string[]) optionList(const Option option) const pure nothrow {
         if (option.longName !is null)
-            return this.optionList("--" ~ option.longName);
-        return this.optionList("-" ~ option.shortName);
+            return optionList("--" ~ option.longName);
+        return optionList("-" ~ option.shortName);
     }
 
     /** Checks whether an argument with the given name is present. */

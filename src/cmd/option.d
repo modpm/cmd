@@ -108,7 +108,7 @@ public final @safe class Option : Flag {
      *            them by the prefix, so returning more than the matching ones is fine.
      */
     public Option completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
-        this.completer_ = source;
+        completer_ = source;
         return this;
     }
 
@@ -120,7 +120,7 @@ public final @safe class Option : Flag {
      *   name = Name of the environment variable.
      */
     public Option env(string name) pure nothrow @nogc {
-        this.environmentVariableName = name;
+        environmentVariableName = name;
         return this;
     }
 
