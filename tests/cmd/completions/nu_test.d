@@ -112,10 +112,12 @@ unittest {
         .add(Argument.fromString("<package>", "Package").completer((prefix) => ["alpha"])));
     auto script = NuCompletion.generate(program);
     expect(script).to.contain(
-        "    def \"nu-complete app install registry\" [context: string] {\n"
-        ~ "        let prefix = ($context | split row \" \" | last)\n"
+        "    def \"nu-complete app install registry\" [buffer: string] {\n"
+        ~ "        let prefix = ($buffer | split row \" \" | last)\n"
         ~ "        try { run-external \"app\" \"completion\" \"suggest\" \"--\" \"install:--registry\" $prefix | lines } catch { [] }\n"
         ~ "    }\n");
+    expect(script.count("[buffer: string]")).to.equal(3);
+    expect(script).to.not.contain("[context: string]");
     expect(script).to.contain("        --registry(-r): string@\"nu-complete app install registry\" # Registry\n");
     expect(script).to.contain("        --format(-f): string@\"nu-complete app install format\" # Format\n");
     expect(script).to.contain("        package: string@\"nu-complete app install package\" # Package\n");
