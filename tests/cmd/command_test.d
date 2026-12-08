@@ -137,6 +137,79 @@ unittest {
 }
 
 unittest {
+    auto program = new TestProgram("app");
+    auto option = new Option("o", "output", "file", "Output", true);
+    auto flag = new Flag("v", "verbose", "Verbose");
+    auto argument = new Argument("input", true, false, "Input");
+
+    TestProgram withOption = program.option(option);
+    TestProgram withFlag = withOption.flag(flag);
+    TestProgram withArgument = withFlag.argument(argument);
+    expect(withOption is program).to.equal(true);
+    expect(withFlag is program).to.equal(true);
+    expect(withArgument is program).to.equal(true);
+    expect(program.options[0] is option).to.equal(true);
+    expect(program.flags[0] is flag).to.equal(true);
+    expect(program.arguments[0] is argument).to.equal(true);
+
+    auto parsed = parseOk(program, "--output", "out.txt", "-v", "in.txt");
+    expect(parsed.option("output")).to.equal("out.txt");
+    expect(parsed.flag("verbose")).to.equal(1);
+    expect(parsed.argument("input")).to.equal("in.txt");
+}
+
+unittest {
+    auto command = new TestCommand("sub");
+    auto option = new Option("o", "output", "file", "Output", true);
+    auto flag = new Flag("v", "verbose", "Verbose");
+    auto argument = new Argument("input", true, false, "Input");
+
+    TestCommand withOption = command.option(option);
+    TestCommand withFlag = withOption.flag(flag);
+    TestCommand withArgument = withFlag.argument(argument);
+    expect(withOption is command).to.equal(true);
+    expect(withFlag is command).to.equal(true);
+    expect(withArgument is command).to.equal(true);
+    expect(command.options[0] is option).to.equal(true);
+    expect(command.flags[0] is flag).to.equal(true);
+    expect(command.arguments[0] is argument).to.equal(true);
+
+    auto program = new TestProgram("app").command(command);
+    auto parsed = parseOk(program, "sub", "-o", "out.txt", "--verbose", "in.txt");
+    expect(parsed.command is command).to.equal(true);
+    expect(parsed.option("output")).to.equal("out.txt");
+    expect(parsed.flag("verbose")).to.equal(1);
+    expect(parsed.argument("input")).to.equal("in.txt");
+}
+
+unittest {
+    auto command = new Command("c")
+        .option(new Option("o", "output", "file", "Output", true))
+        .flag(new Flag("v", "verbose", "Verbose"));
+    expect({ command.option(new Option("o", "other", "file", "Other", true)); }).to.throwException!AssertError;
+    expect({ command.option(new Option("x", "verbose", "value", "Other", true)); }).to.throwException!AssertError;
+    expect({ command.flag(new Flag("v", "other", "Other")); }).to.throwException!AssertError;
+    expect({ command.flag(new Flag("x", "output", "Other")); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c");
+    auto program = new Program("app").helpOption("-h, --help", "Help").command(command);
+    expect({ command.option(new Option("h", "host", "name", "Host", true)); }).to.throwException!AssertError;
+    expect({ command.flag(new Flag("x", "help", "Other")); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto command = new Command("c").argument(new Argument("input", true, false, "Input"));
+    expect({ command.argument(new Argument("input", false, false, "Other")); }).to.throwException!AssertError;
+    command.argument(new Argument("extra", false, true, "Extra"));
+    expect({ command.argument(new Argument("last", false, false, "Last")); }).to.throwException!AssertError;
+
+    auto parent = new Command("parent").command(new Command("child"));
+    expect({ parent.argument(new Argument("input", true, false, "Input")); }).to.throwException!AssertError;
+}
+
+unittest {
     auto command = new Command("c").option("-t, --target <n>", "d");
     expect({ command.option("-t, --other <n>", "d"); }).to.throwException!AssertError;
     expect({ command.option("-x, --target <n>", "d"); }).to.throwException!AssertError;
