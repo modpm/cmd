@@ -22,8 +22,8 @@ import cmd.zsh_completion;
  */
 public @safe class CompletionCommand : Command {
     private struct Shell {
-        string name;
-        string function(const(Program)) @system generate;
+        public string name;
+        public string function(const(Program)) @system generate;
     }
 
     private static immutable Shell[] shells = [
