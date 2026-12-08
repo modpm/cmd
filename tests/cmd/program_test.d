@@ -127,7 +127,9 @@ unittest {
 unittest {
     auto program = new Program("app").helpOption("-h, --help", "d");
     auto child = new Command("sub").option("-h, --host <name>", "d");
-    expect({ program.add(child); }).to.throwException!AssertError;
+    auto failure = collectException!AssertError(program.add(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '-h' already exists");
 }
 
 @("Reject attaching a subtree with a version flag collision")
@@ -135,7 +137,27 @@ unittest {
     auto program = new Program("app").versionString("1").versionOption("-v, --version", "d");
     auto leaf = new Command("leaf").option("-x, --version", "d");
     auto child = new Command("sub").command(leaf);
-    expect({ program.add(child); }).to.throwException!AssertError;
+    auto failure = collectException!AssertError(program.add(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--version' already exists");
+}
+
+@("Report an existing global short flag when attaching a conflicting long option")
+unittest {
+    auto program = new Program("app").helpOption("-x", "d");
+    auto child = new Command("sub").option("--x <n>", "d");
+    auto failure = collectException!AssertError(program.add(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '-x' already exists");
+}
+
+@("Report an existing global long flag when attaching a conflicting short flag")
+unittest {
+    auto program = new Program("app").versionString("1").versionOption("--x", "d");
+    auto child = new Command("sub").option("-x", "d");
+    auto failure = collectException!AssertError(program.add(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
 @("Reject registering help after a conflicting child option")
@@ -178,7 +200,9 @@ unittest {
     auto program = new Program("app").versionString("1").versionOption("---version", "d");
     auto leaf = new Command("leaf").option("---version <n>", "d");
     auto child = new Command("sub").command(leaf);
-    expect({ program.add(child); }).to.throwException!AssertError;
+    auto failure = collectException!AssertError(program.add(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '---version' already exists");
 }
 
 @("Reject global registration against existing hyphen-prefixed descendant names")
@@ -205,7 +229,7 @@ unittest {
     auto child = new Command("sub").option("--[no-]adopt", "Adopt");
     auto failure = collectException!AssertError(program.command(child));
     expect(failure !is null).to.equal(true);
-    expect(failure.msg).to.equal("Subcommand contains an option with a name already used by a global option");
+    expect(failure.msg).to.equal("Option '--no-adopt' already exists");
 
     auto attached = new Command("sub");
     program.command(attached);

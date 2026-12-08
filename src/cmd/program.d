@@ -19,6 +19,8 @@ public @safe class Program : Command {
     /**
      * Constructs a new program with the given name.
      *
+     * Precondition: The name must be non-empty.
+     *
      * Params:
      *   name = Name of the program.
      */
@@ -38,7 +40,13 @@ public @safe class Program : Command {
         return version_;
     }
 
-    /** Sets the version flag for the program and enables getting the version with it. */
+    /**
+     * Sets the version flag for the program and enables getting the version with it.
+     *
+     * Precondition: The version must be set, and the version flag must not already be set. The flag must not
+     * be null or negatable, and neither of its names may clash with a flag or option name anywhere in the command
+     * hierarchy, regardless of short or long name prefixes.
+     */
     public Self versionOption(this Self)(Flag flag) pure nothrow
     in (version_ !is null, "Version is not set")
     in (versionOption_ is null, "Version option already set")
@@ -52,7 +60,12 @@ public @safe class Program : Command {
         return cast(Self) this;
     }
 
-    /** Sets the version flag for the program from formatted string and enables getting the version with it. */
+    /**
+     * Sets the version flag for the program from formatted string and enables getting the version with it.
+     *
+     * Precondition: The format must satisfy the requirements of `Flag.fromString`, and the resulting flag must
+     * satisfy the preconditions of the `versionOption` overload taking a `Flag`.
+     */
     public Self versionOption(this Self)(string format, string description) pure nothrow {
         return cast(Self) this.versionOption(Flag.fromString(format, description));
     }
@@ -62,18 +75,33 @@ public @safe class Program : Command {
         return versionOption_;
     }
 
-    /** Prints the version and returns 0. */
+    /**
+     * Prints the version and returns 0.
+     *
+     * Precondition: The version must be set.
+     */
     public const(int) printVersion() const in (version_ !is null, "Version is not set") {
         writeln(version_);
         return 0;
     }
 
-    /** Sets the help flag for the program from formatted string and enables getting command help with it. */
+    /**
+     * Sets the help flag for the program from formatted string and enables getting command help with it.
+     *
+     * Precondition: The format must satisfy the requirements of `Flag.fromString`, and the resulting flag must
+     * satisfy the preconditions of the `helpOption` overload taking a `Flag`.
+     */
     public Self helpOption(this Self)(string format, string description) pure nothrow {
         return cast(Self) this.helpOption(Flag.fromString(format, description));
     }
 
-    /** Sets the help flag for the program and enables getting command help with it. */
+    /**
+     * Sets the help flag for the program and enables getting command help with it.
+     *
+     * Precondition: The help flag must not already be set. The flag must not be null or negatable, and neither
+     * of its names may clash with a flag or option name anywhere in the command hierarchy, regardless of short
+     * or long name prefixes.
+     */
     public Self helpOption(this Self)(Flag flag) pure nothrow
     in (helpOption_ is null, "Help option already set")
     in (!flag.negatable, "Help option cannot be negatable")

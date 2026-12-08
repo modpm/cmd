@@ -40,6 +40,9 @@ public immutable @safe struct ValueType {
      *
      * The name is one of `string`, `file`, `dir`, `int`, or choices separated by `|`, e.g., `json|yaml`.
      *
+     * Precondition: The name must be one of the listed built-in types or contain at least two non-empty choices
+     * separated by `|`.
+     *
      * Params:
      *   name = Name of the type.
      */

@@ -31,6 +31,9 @@ public @safe class Argument {
     /**
      * Constructs an argument.
      *
+     * Precondition: The name must be non-empty. A required argument cannot have a default value, and any
+     * default value must be accepted by the value type.
+     *
      * Params:
      *   name = Name of the argument.
      *   required = Whether the argument is required.
@@ -64,6 +67,9 @@ public @safe class Argument {
      * Format must be enclosed in `<>` (required) or `[]` (optional). Name may be followed by `:` and a value type, e.g.,
      * "<count:int>" or "<format:json|yaml>", and may end with `...` to indicate variadic argument, e.g.,
      * "<files:file...>".
+     *
+     * Precondition: The format must follow the syntax above, any specified value type must be valid, and the
+     * resulting name and default value must satisfy the constructor preconditions.
      *
      * Params:
      *   format = Formatted string.

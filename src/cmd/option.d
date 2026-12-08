@@ -30,6 +30,10 @@ public final @safe class Option : Flag {
     /**
      * Constructs an option.
      *
+     * Precondition: The short and long names must satisfy the `Flag` constructor preconditions. The parameter
+     * name must be non-empty and contain no spaces. A required option cannot have a default value, and any default
+     * value must be accepted by the value type.
+     *
      * Params:
      *   shortName = Single-character short name, or `null`.
      *   longName = Long name, or `null`.
@@ -65,6 +69,10 @@ public final @safe class Option : Flag {
      * Format may include short name `-x` and/or long name `--name`, followed by parameter in `<>` (required) or `[]`
      * (optional). Example: "-o, --output <file>". The parameter name may be followed by `:` and a value type, e.g.,
      * "-p, --port <port:int>" or "--format <format:json|yaml>". Negation syntax is not supported.
+     *
+     * Precondition: The names must satisfy the requirements of `Flag.fromString` (without negation syntax) and be
+     * separated from the enclosed parameter by a space. Any specified value type must be valid, and the resulting
+     * parameter name and default value must satisfy the constructor preconditions.
      *
      * Params:
      *   format = Formatted string.
