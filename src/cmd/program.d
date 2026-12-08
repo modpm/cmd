@@ -12,9 +12,9 @@ import cmd.parsed_args;
 
 /** Represents a command-line program. */
 public @safe class Program : Command {
-    private string versionStr;
-    private Flag versionOptionFlag;
-    private Flag helpOptionFlag;
+    private string version_;
+    private Flag versionOption_;
+    private Flag helpOption_;
 
     /**
      * Constructs a new program with the given name.
@@ -29,23 +29,23 @@ public @safe class Program : Command {
 
     /** Sets the version of the program. */
     public Self versionString(this Self)(string ver) pure nothrow @nogc {
-        this.versionStr = ver;
+        this.version_ = ver;
         return cast(Self) this;
     }
 
     /** Gets the version of the program. */
     public string versionString() const pure nothrow @nogc {
-        return versionStr;
+        return version_;
     }
 
     /** Sets the version flag for the program and enables getting the version with it. */
     public Self versionOption(this Self)(Flag flag) pure nothrow
-    in (versionStr !is null, "Version is not set")
-    in (versionOptionFlag is null, "Version option already set")
+    in (version_ !is null, "Version is not set")
+    in (versionOption_ is null, "Version option already set")
     in (!this.hasOptionNameInSubtree(flag.shortName), "Option '-" ~ flag.shortName ~ "' already exists")
     in (!this.hasOptionNameInSubtree(flag.longName), "Option '--" ~ flag.longName ~ "' already exists") {
         this.add(flag);
-        versionOptionFlag = flag;
+        versionOption_ = flag;
         return cast(Self) this;
     }
 
@@ -56,12 +56,12 @@ public @safe class Program : Command {
 
     /** Gets the version flag for the program. */
     public const(Flag) versionOption() const pure nothrow @nogc {
-        return versionOptionFlag;
+        return versionOption_;
     }
 
     /** Prints the version and returns 0. */
-    public const(int) printVersion() const in (versionStr !is null, "Version is not set") {
-        writeln(versionStr);
+    public const(int) printVersion() const in (version_ !is null, "Version is not set") {
+        writeln(version_);
         return 0;
     }
 
@@ -72,17 +72,17 @@ public @safe class Program : Command {
 
     /** Sets the help flag for the program and enables getting command help with it. */
     public Self helpOption(this Self)(Flag flag) pure nothrow
-    in (helpOptionFlag is null, "Help option already set")
+    in (helpOption_ is null, "Help option already set")
     in (!this.hasOptionNameInSubtree(flag.shortName), "Option '-" ~ flag.shortName ~ "' already exists")
     in (!this.hasOptionNameInSubtree(flag.longName), "Option '--" ~ flag.longName ~ "' already exists") {
         this.add(flag);
-        helpOptionFlag = flag;
+        helpOption_ = flag;
         return cast(Self) this;
     }
 
     /** Gets the help flag for the program. */
     public const(Flag) helpOption() const pure nothrow @nogc {
-        return helpOptionFlag;
+        return helpOption_;
     }
 
     /**

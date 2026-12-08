@@ -25,7 +25,7 @@ public @safe class Argument {
     /** Type of the argument value. */
     public immutable ValueType valueType;
 
-    private string[] delegate(string) @system completerDg;
+    private string[] delegate(string) @system completer_;
 
     /**
      * Constructs an argument.
@@ -100,16 +100,16 @@ public @safe class Argument {
      *            them by the prefix, so returning more than the matching ones is fine.
      */
     public Argument completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
-        this.completerDg = source;
+        this.completer_ = source;
         return this;
     }
 
     package bool hasCompleter() const pure nothrow @nogc {
-        return completerDg !is null;
+        return completer_ !is null;
     }
 
     package string[] complete(string prefix) const @system in (hasCompleter()) {
-        return completerDg(prefix);
+        return completer_(prefix);
     }
 
     /**

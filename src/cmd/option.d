@@ -24,7 +24,7 @@ public final @safe class Option : Flag {
 
     private string environmentVariableName;
 
-    private string[] delegate(string) @system completerDg;
+    private string[] delegate(string) @system completer_;
 
     /**
      * Constructs an option.
@@ -108,7 +108,7 @@ public final @safe class Option : Flag {
      *            them by the prefix, so returning more than the matching ones is fine.
      */
     public Option completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
-        this.completerDg = source;
+        this.completer_ = source;
         return this;
     }
 
@@ -129,11 +129,11 @@ public final @safe class Option : Flag {
     }
 
     package bool hasCompleter() const pure nothrow @nogc {
-        return completerDg !is null;
+        return completer_ !is null;
     }
 
     package string[] complete(string prefix) const @system in (hasCompleter()) {
-        return completerDg(prefix);
+        return completer_(prefix);
     }
 
     /**

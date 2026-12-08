@@ -33,7 +33,7 @@ public @safe class Command {
 
     /** Chain of commands leading to this command. */
     public Command[] chain = null;
-    private int delegate(ParsedArgs) @system actionDg;
+    private int delegate(ParsedArgs) @system action_;
 
     /**
      * Constructs a new command with the given name.
@@ -43,8 +43,8 @@ public @safe class Command {
      */
     public this(string name) pure nothrow @nogc
     in (!name.empty(), "Command name must be non-empty") {
-        name_ = name;
-        actionDg = (args) => args.command.printHelp();
+        this.name_ = name;
+        action_ = (args) => args.command.printHelp();
     }
 
     private static size_t levenshteinDistance(const(dchar)[] a, const(dchar)[] b) pure nothrow {
@@ -440,7 +440,7 @@ public @safe class Command {
      *   action = Delegate to execute when command runs.
      */
     public Self action(this Self)(int delegate(ParsedArgs) @system action) pure nothrow @nogc {
-        this.actionDg = action;
+        this.action_ = action;
         return cast(Self) this;
     }
 
@@ -787,6 +787,6 @@ public @safe class Command {
 
     public int run(const(string[]) args, const(Program) program) const @system {
         auto parsed = parse(args, program);
-        return parsed.command.actionDg(parsed);
+        return parsed.command.action_(parsed);
     }
 }
