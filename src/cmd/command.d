@@ -167,6 +167,10 @@ public @safe class Command {
         public string name;
         public ptrdiff_t equalsIndex;
 
+        public static bool isOption(string arg) pure nothrow @nogc {
+            return arg.length > 1 && arg[0] == '-';
+        }
+
         public this(string arg) pure nothrow @nogc {
             equalsIndex = arg.indexOf('=');
             name = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
@@ -683,7 +687,7 @@ public @safe class Command {
         ptrdiff_t commandIndex = -1;
 
         if (!subcommands.empty()) {
-            commandIndex = args.countUntil!(a => !a.empty() && a.front() != '-');
+            commandIndex = args.countUntil!(a => !a.empty() && !OptionToken.isOption(a));
             const terminator = args.countUntil("--");
 
             if (terminator >= 0 && (commandIndex < 0 || terminator < commandIndex))
@@ -701,7 +705,7 @@ public @safe class Command {
                     const arg = prefix[i];
                     if (arg == "--")
                         break;
-                    if (arg.empty() || arg.front() != '-')
+                    if (!OptionToken.isOption(arg))
                         continue;
                     if (program.versionOption() !is null && program.versionOption().matches(arg))
                         continue;
@@ -764,7 +768,7 @@ public @safe class Command {
                 continue;
             }
 
-            if (endOfOptions || arg.empty() || arg.front() != '-') {
+            if (endOfOptions || !OptionToken.isOption(arg)) {
                 if (argIndex + 1 > arguments.length) {
                     if (variadic.empty())
                         error("unexpected argument '" ~ arg ~ "'", 2);

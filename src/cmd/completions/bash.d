@@ -214,7 +214,7 @@ package(cmd) final class BashCompletion {
                 end=1
                 continue
             fi
-            if [[ $w == -* ]]; then
+            if [[ $w == -?* ]]; then
                 [[ " @VERSION@ " == *" $w "* ]] && return 0
                 if [[ $w == *=* ]]; then
                     option_names+=("${w%%=*}")

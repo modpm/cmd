@@ -28,7 +28,7 @@ unittest {
 @("Generate command dispatch for nested subcommands")
 unittest {
     auto script = ZshCompletion.generate(completionProgram());
-    expect(script).to.contain("_arguments -C -s -S -A '-*' \\\n");
+    expect(script).to.contain("_arguments -C -s -S -A '-?*' \\\n");
     expect(script).to.contain("'1: :->command'");
     expect(script).to.contain("'*:: :->args'");
     expect(script).to.contain("serve) _my_app_1 ;;");
@@ -137,6 +137,7 @@ unittest {
         .argument("[path...]", "Path", (prefix, previous) => [prefix]));
     const script = ZshCompletion.generate(program);
     expect(script).to.contain("_app_suggest_variadic 'paths:1' 1 '-r' '--registry'");
+    expect(script).to.contain(`if [[ $w == -?* ]]; then`);
     expect(script).to.contain("'*:Path:_app_suggest_1'");
     expect(script).to.contain(`completion suggest -- "$parameter" "$PREFIX" "${previous[@]}"`);
 }
@@ -149,5 +150,6 @@ unittest {
     const script = ZshCompletion.generate(program);
     expect(script).to.contain("_app_suggest_repeated 'install:--add' 1 2 '-a' '--add' '-a' '--add' '--other'");
     expect(script).to.contain(`cmd_completion_words=("${words[@]}")`);
+    expect(script).to.contain(`if [[ $w == -?* ]]; then`);
     expect(script).to.contain(`previous+=("${w#*=}")`);
 }

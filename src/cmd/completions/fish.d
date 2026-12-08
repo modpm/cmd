@@ -171,7 +171,7 @@ function @FN@
                 set ended 1
                 continue
             end
-            if string match -q -- '-*' $w
+            if test "$w" != -; and string match -q -- '-*' $w
                 contains -- $w @VERSION@; and return
                 if string match -q -- '*=*' $w
                     set -l pair (string split -m 1 -- '=' "$w")

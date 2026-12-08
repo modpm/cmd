@@ -139,6 +139,8 @@ unittest {
         .argument("[path...]", "Path", (prefix, previous) => [prefix]));
     const script = FishCompletion.generate(program);
     expect(script).to.contain("case '*'\n                    printf '%s\\n' variadic 'paths:1' 2\n");
+    expect(script).to.contain(`if test "$w" != -; and string match -q -- '-*' $w`);
+    expect(script).to.contain(`else if test $ended -eq 0; and string match -q -- '-*' $cur`);
     expect(script).to.contain("set previous $positionals[$start..-1]");
     expect(script).to.contain(`completion suggest -- $spec[2] "$prefix" $previous`);
 }
