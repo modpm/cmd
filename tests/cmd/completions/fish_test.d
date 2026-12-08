@@ -129,3 +129,27 @@ unittest {
 unittest {
     expect(FishCompletion.generate(completionProgram())).to.not.contain("dynamic '");
 }
+
+@("Generate completion history for a variadic argument")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("paths")
+        .option("-r, --registry <name>", "Registry")
+        .option("-v, --verbose", "Verbose")
+        .argument("<root>", "Root")
+        .argument("[path...]", "Path", (prefix, previous) => [prefix]));
+    const script = FishCompletion.generate(program);
+    expect(script).to.contain("case '*'\n                    printf '%s\\n' variadic 'paths:1' 2\n");
+    expect(script).to.contain("set previous $positionals[$start..-1]");
+    expect(script).to.contain(`completion suggest -- $spec[2] "$prefix" $previous`);
+}
+
+@("Generate completion history for repeated options and aliases")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("install")
+        .option("-a, --add [item]", "Item", (prefix, previous) => [prefix])
+        .option("--other [item]", "Other"));
+    const script = FishCompletion.generate(program);
+    expect(script).to.contain("case 'install:-a' 'install:--add'\n            printf '%s\\n' repeated 'install:--add' '-a' '--add'");
+    expect(script).to.contain(`contains -- "$option_names[$i]" $spec[3..-1]`);
+    expect(script).to.contain(`completion suggest -- $spec[2] "$prefix" $previous`);
+}

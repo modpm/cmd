@@ -122,3 +122,27 @@ unittest {
 unittest {
     expect(PwshCompletion.generate(completionProgram())).to.not.contain("@('dynamic'");
 }
+
+@("Generate completion history for a variadic argument")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("paths")
+        .option("-r, --registry <name>", "Registry")
+        .option("-v, --verbose", "Verbose")
+        .argument("<root>", "Root")
+        .argument("[path...]", "Path", (prefix, previous) => [prefix]));
+    const script = PwshCompletion.generate(program);
+    expect(script).to.contain("'paths:*' = @('variadic', 'paths:1', '1')");
+    expect(script).to.contain("$positionals += ,$w");
+    expect(script).to.contain("completion suggest -- $spec[1] $prefix @previous");
+}
+
+@("Generate completion history for repeated options and aliases")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("install")
+        .option("-a, --add [item]", "Item", (prefix, previous) => [prefix])
+        .option("--other [item]", "Other"));
+    const script = PwshCompletion.generate(program);
+    expect(script).to.contain("'install:-a' = @('repeated', 'install:--add', '-a', '--add')");
+    expect(script).to.contain("'install:--add' = @('repeated', 'install:--add', '-a', '--add')");
+    expect(script).to.contain(`$aliases -ccontains $optionNames[$i]`);
+}

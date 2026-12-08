@@ -26,6 +26,7 @@ public @safe class Argument {
     public immutable ValueType valueType;
 
     private string[] delegate(string) @system completer_;
+    private string[] delegate(string, const(string)[]) @system variadicCompleter;
 
     /**
      * Constructs an argument.
@@ -101,15 +102,44 @@ public @safe class Argument {
      */
     public Argument completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
         completer_ = source;
+        variadicCompleter = null;
+        return this;
+    }
+
+    /**
+     * Sets a completion function for a variadic argument, with access to its previously entered values.
+     *
+     * Precondition: The argument must be variadic.
+     *
+     * Params:
+     *   source = Function receiving the typed prefix and the completed values of this argument, in order,
+     *            excluding the current value, other arguments, flags and options. The shell filters the suggestions
+     *            by the prefix.
+     */
+    public Argument completer(string[] delegate(string prefix, const(string)[] previous) @system source) pure nothrow @nogc
+    in (variadic, "Context-aware completion requires a variadic argument") {
+        completer_ = null;
+        variadicCompleter = source;
+        return this;
+    }
+
+    /// Removes the completion function.
+    public Argument completer(typeof(null) source) pure nothrow @nogc {
+        completer_ = null;
+        variadicCompleter = null;
         return this;
     }
 
     package(cmd) bool hasCompleter() const pure nothrow @nogc {
-        return completer_ !is null;
+        return completer_ !is null || variadicCompleter !is null;
     }
 
-    package(cmd) string[] complete(string prefix) const @system in (hasCompleter()) {
-        return completer_(prefix);
+    package(cmd) bool hasVariadicCompleter() const pure nothrow @nogc {
+        return variadicCompleter !is null;
+    }
+
+    package(cmd) string[] complete(string prefix, const(string)[] previous = null) const @system in (hasCompleter()) {
+        return hasVariadicCompleter() ? variadicCompleter(prefix, previous) : completer_(prefix);
     }
 
     /**

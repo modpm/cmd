@@ -22,12 +22,26 @@ Program completionHost() {
             .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm", "github"]))
             .add(Option.fromString("--tag <tag>", "Tag"))
             .option("--echo <value>", "Echo", (prefix) => [prefix ~ "!"])
+            .option("-a, --add [item]", "Item", "default", (prefix, previous) {
+                string[] values = ["prefix:" ~ prefix];
+                foreach (value; previous)
+                    values ~= "previous:" ~ value;
+                return values;
+            })
             .argument("<package>", "Package", (prefix) => ["alpha", "beta"])
             .add(Argument.fromString("[extra]", "Extra")))
         .command(new TestCommand("remote")
             .command(new TestCommand("rm").add(Argument.fromString("<name>", "Name").completer((prefix) => ["origin"]))))
         .command(new TestCommand("broken")
             .add(Argument.fromString("<name>", "Name").completer(delegate string[](string prefix) { throw new Exception("boom"); })))
+        .command(new TestCommand("paths")
+            .argument("<root>", "Root")
+            .argument("[path...]", "Path", (prefix, previous) {
+                string[] values = ["prefix:" ~ prefix];
+                foreach (value; previous)
+                    values ~= "previous:" ~ value;
+                return values;
+            }))
         .command(new TestCompletionCommand());
 }
 
@@ -89,14 +103,17 @@ unittest {
     expect(shellNames().length > 0).to.equal(true);
 }
 
-@("Define the parameter and prefix arguments for suggest")
+@("Define the parameter, prefix and previous arguments for suggest")
 unittest {
     auto suggest = new CompletionCommand().subcommands[1];
-    expect(suggest.arguments.length).to.equal(2);
+    expect(suggest.arguments.length).to.equal(3);
     expect(suggest.arguments[0].name).to.equal("parameter");
     expect(suggest.arguments[0].required).to.equal(true);
     expect(suggest.arguments[1].name).to.equal("prefix");
     expect(suggest.arguments[1].required).to.equal(false);
+    expect(suggest.arguments[2].name).to.equal("previous");
+    expect(suggest.arguments[2].required).to.equal(false);
+    expect(suggest.arguments[2].variadic).to.equal(true);
 }
 
 @("Generate distinct scripts for all supported shells")
@@ -191,4 +208,37 @@ unittest {
     expect(failure).to.not.beNull;
     expect(failure.status).to.equal(2);
     expect(failure.msg).to.equal("invalid parameter 'invalid': expected command path and name separated by ':'");
+}
+
+@("Forward ordered previous values to a variadic argument completer")
+unittest {
+    expect(completionOutput("completion", "suggest", "paths:1")).to.equal("prefix:\n");
+    expect(completionOutput("completion", "suggest", "paths:1", "re")).to.equal("prefix:re\n");
+    expect(completionOutput("completion", "suggest", "--", "paths:1", "", "one", "two words", "", "-x", "a=b"))
+        .to.equal("prefix:\nprevious:one\nprevious:two words\nprevious:\nprevious:-x\nprevious:a=b\n");
+}
+
+@("Reject previous values for non-variadic arguments")
+unittest {
+    auto program = completionHost();
+    auto failure = collectCliExit({ runArgs(program, "completion", "suggest", "--", "install:0", "", "extra"); });
+    expect(failure).to.not.beNull;
+    expect(failure.status).to.equal(2);
+    expect(failure.msg).to.equal("previous values require a variadic argument or an option");
+}
+
+@("Forward ordered previous values to either option alias")
+unittest {
+    foreach (parameter; ["install:--add", "install:-a"]) {
+        expect(completionOutput("completion", "suggest", parameter)).to.equal("prefix:\n");
+        expect(completionOutput("completion", "suggest", parameter, "b")).to.equal("prefix:b\n");
+        expect(completionOutput("completion", "suggest", "--", parameter, "b", "foo", "two words", "", "-x", "a=b"))
+            .to.equal("prefix:b\nprevious:foo\nprevious:two words\nprevious:\nprevious:-x\nprevious:a=b\n");
+    }
+}
+
+@("Ignore option history for a prefix-only completer")
+unittest {
+    expect(completionOutput("completion", "suggest", "--", "install:--echo", "b", "foo"))
+        .to.equal("b!\n");
 }

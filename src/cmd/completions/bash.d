@@ -74,7 +74,10 @@ package(cmd) final class BashCompletion {
             );
 
             foreach (opt; cmd.options) {
-                const assign = assignment(opt.valueType, opt.hasCompleter(), path ~ ":" ~ names(opt)[$ - 1]);
+                const parameter = path ~ ":" ~ names(opt)[$ - 1];
+                const assign = opt.hasContextCompleter()
+                    ? "kind=repeated; parameter=" ~ quote(parameter) ~ "; aliases=" ~ quote(names(opt).join(" "))
+                    : assignment(opt.valueType, opt.hasCompleter(), parameter);
                 if (assign !is null)
                     option.put(
                         "        " ~ names(opt).map!(n => quote(path ~ ":" ~ n)).join("|") ~ ") " ~ assign ~ " ;;\n"
@@ -82,7 +85,11 @@ package(cmd) final class BashCompletion {
             }
 
             string argumentAssignment(size_t i) {
-                return assignment(cmd.arguments[i].valueType, cmd.arguments[i].hasCompleter(), path ~ ":" ~ i.to!string);
+                const arg = cmd.arguments[i];
+                const parameter = path ~ ":" ~ i.to!string;
+                if (arg.hasVariadicCompleter())
+                    return "kind=variadic; parameter=" ~ quote(parameter) ~ "; start=" ~ i.to!string;
+                return assignment(arg.valueType, arg.hasCompleter(), parameter);
             }
             if (cmd.arguments.length.iota.any!(i => argumentAssignment(i) !is null)) {
                 argument.put("        " ~ quote(path) ~ ")\n            case \"$2\" in\n");
@@ -120,34 +127,85 @@ package(cmd) final class BashCompletion {
     esac
 }
 
+@FN@_unquote() {
+    local text=$1 quote="" c next i
+    REPLY=""
+    for ((i = 0; i < ${#text}; i++)); do
+        c=${text:i:1}
+        if [[ $quote == "'" ]]; then
+            if [[ $c == "'" ]]; then quote=""; else REPLY+=$c; fi
+        elif [[ $c == \\ ]]; then
+            next=${text:i+1:1}
+            if [[ -z $next ]]; then
+                REPLY+=$c
+            elif [[ -z $quote || $next == '"' || $next == \\ || $next == '$' || $next == $'\n' || $next == $'\x60' ]]; then
+                ((i += 1))
+                [[ $next == $'\n' ]] || REPLY+=$next
+            else
+                REPLY+=$c
+            fi
+        elif [[ $c == '"' ]]; then
+            if [[ $quote == '"' ]]; then quote=""; else quote='"'; fi
+        elif [[ $c == "'" && -z $quote ]]; then
+            quote="'"
+        else
+            REPLY+=$c
+        fi
+    done
+}
+
 @FN@() {
     local cur cword cmd="" end=0 pending="" opt="" npos=0 eq=0 split=0 i last w prefix pre=""
-    local subs flags opts kind values parameter
-    local -a words=()
+    local subs flags opts kind values parameter start aliases REPLY
+    local rest=$COMP_LINE trimmed normalized=1 fragment stem
+    local -a words=() positionals=() option_names=() option_values=() previous=()
 
     COMPREPLY=()
     for ((i = 0; i <= COMP_CWORD; i++)); do
         w=${COMP_WORDS[i]}
         last=$((${#words[@]} - 1))
-        if [[ $w == = && $last -ge 0 ]]; then
-            words[last]+='='
-            eq=1
-            split=1
-        elif ((eq)); then
+        trimmed=${rest#"${rest%%[![:space:]]*}"}
+        if [[ $trimmed != "$w"* ]]; then
+            normalized=0
+            break
+        fi
+        if [[ $rest == "$trimmed" && $last -ge 0 ]]; then
             words[last]+=$w
-            eq=0
+            split=1
         else
             words+=("$w")
             split=0
         fi
+        rest=${trimmed:${#w}}
     done
+    if ((!normalized)); then
+        words=()
+        for ((i = 0; i <= COMP_CWORD; i++)); do
+            w=${COMP_WORDS[i]}
+            last=$((${#words[@]} - 1))
+            if [[ $w == = && $last -ge 0 ]]; then
+                words[last]+='='
+                eq=1
+                split=1
+            elif ((eq)); then
+                words[last]+=$w
+                eq=0
+            else
+                words+=("$w")
+                split=0
+            fi
+        done
+    fi
     cword=$((${#words[@]} - 1))
     cur=${words[cword]}
 
     @FN@_load ""
     for ((i = 1; i < cword; i++)); do
-        w=${words[i]}
+        @FN@_unquote "${words[i]}"
+        w=$REPLY
         if [[ -n $pending ]]; then
+            option_names+=("$pending")
+            option_values+=("$w")
             pending=""
             continue
         fi
@@ -158,7 +216,10 @@ package(cmd) final class BashCompletion {
             fi
             if [[ $w == -* ]]; then
                 [[ " @VERSION@ " == *" $w "* ]] && return 0
-                if [[ -z $subs && $w != *=* && " $opts " == *" $w "* ]]; then
+                if [[ $w == *=* ]]; then
+                    option_names+=("${w%%=*}")
+                    option_values+=("${w#*=}")
+                elif [[ -z $subs && " $opts " == *" $w "* ]]; then
                     pending=$w
                 fi
                 continue
@@ -169,6 +230,7 @@ package(cmd) final class BashCompletion {
             cmd=${cmd:+$cmd }$w
             @FN@_load "$cmd"
         else
+            positionals+=("$w")
             npos=$((npos + 1))
         fi
     done
@@ -217,6 +279,34 @@ package(cmd) final class BashCompletion {
             while IFS= read -r w; do
                 [[ $w == "$prefix"* ]] && COMPREPLY+=("$w")
             done < <(@CALL@ completion suggest -- "$parameter" "$prefix" 2>/dev/null)
+            ;;
+        variadic|repeated)
+            if [[ $kind == repeated ]]; then
+                for ((i = 0; i < ${#option_names[@]}; i++)); do
+                    if [[ " $aliases " == *" ${option_names[i]} "* ]]; then
+                        previous+=("${option_values[i]}")
+                    fi
+                done
+            else
+                previous=("${positionals[@]:start}")
+            fi
+            @FN@_unquote "$prefix"
+            prefix=$REPLY
+            fragment=${COMP_WORDS[COMP_CWORD]}
+            for ((i = 0; i < ${#fragment}; i++)); do
+                [[ $COMP_WORDBREAKS == *"${fragment:i:1}"* ]] || break
+            done
+            if ((i == ${#fragment})); then
+                fragment=""
+            fi
+            @FN@_unquote "$fragment"
+            stem=""
+            if [[ $prefix == *"$REPLY" ]]; then
+                stem=${prefix:0:${#prefix}-${#REPLY}}
+            fi
+            while IFS= read -r w; do
+                [[ $w == "$prefix"* ]] && COMPREPLY+=("${w#"$stem"}")
+            done < <(@CALL@ completion suggest -- "$parameter" "$prefix" "${previous[@]}" 2>/dev/null)
             ;;
     esac
 

@@ -534,3 +534,42 @@ unittest {
     expect(program.arguments[0].complete("")).to.equal(["alpha"]);
     expect(program.arguments[1].defaultValue).to.equal("1.0");
 }
+
+@("Preserve builder subtype with variadic completion delegates")
+unittest {
+    auto command = new TestCommand("app").argument("[path...]", "Path", (prefix, previous) => [prefix]);
+    auto program = new TestProgram("app").argument("[path...]", "Path", "default", (prefix, previous) => [prefix]);
+    static assert(is(typeof(command) == TestCommand));
+    static assert(is(typeof(program) == TestProgram));
+    expect(command.arguments[0].hasVariadicCompleter()).to.equal(true);
+    expect(program.arguments[0].hasVariadicCompleter()).to.equal(true);
+    expect(program.arguments[0].defaultValue).to.equal("default");
+}
+
+@("Allow explicit null completion delegates")
+unittest {
+    auto command = new TestCommand("app").argument("[path...]", "Path", null, null);
+    expect(command.arguments[0].hasCompleter()).to.equal(false);
+    expect(command.arguments[0].defaultValue is null).to.equal(true);
+    auto program = new TestProgram("app").argument("[path...]", "Path", null);
+    expect(program.arguments[0].hasCompleter()).to.equal(false);
+}
+
+@("Preserve builder subtype with context-aware option delegates")
+unittest {
+    auto command = new TestCommand("app").option("-a, --add [item]", "Item", (prefix, previous) => [prefix]);
+    auto program = new TestProgram("app").option("--add [item]", "Item", "default", (prefix, previous) => [prefix]);
+    static assert(is(typeof(command) == TestCommand));
+    static assert(is(typeof(program) == TestProgram));
+    expect(command.options[0].hasContextCompleter()).to.equal(true);
+    expect(program.options[0].hasContextCompleter()).to.equal(true);
+    expect(program.options[0].defaultValue).to.equal("default");
+}
+
+@("Allow explicit null option completion delegates")
+unittest {
+    auto command = new TestCommand("app").option("--add [item]", "Item", null, null);
+    expect(command.options[0].hasCompleter()).to.equal(false);
+    auto program = new TestProgram("app").option("--add [item]", "Item", null);
+    expect(program.options[0].hasCompleter()).to.equal(false);
+}

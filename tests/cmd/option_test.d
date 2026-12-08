@@ -301,3 +301,33 @@ unittest {
     expect({ Option.fromString("-o <>", "d"); }).to.throwException!AssertError;
     expect({ Option.fromString("-o [ ]", "d"); }).to.throwException!AssertError;
 }
+
+@("Provide previous option values in order")
+unittest {
+    auto option = Option.fromString("-a, --add [item]", "Item", "default").env("TEST_ITEM");
+    expect(option.completer((prefix, previous) {
+        string[] values = [prefix];
+        foreach (value; previous)
+            values ~= value;
+        return values;
+    })).to.equal(option);
+    expect(option.hasCompleter()).to.equal(true);
+    expect(option.hasContextCompleter()).to.equal(true);
+    expect(option.complete("r")).to.equal(["r"]);
+    expect(option.complete("", ["foo", "two words", "", "-x", "a=b"]))
+        .to.equal(["", "foo", "two words", "", "-x", "a=b"]);
+}
+
+@("Replace and clear context-aware option completers")
+unittest {
+    auto option = Option.fromString("--add [item]", "Item").completer((prefix) => ["old"]);
+    option.completer((prefix, previous) => ["new"]);
+    expect(option.complete("", ["foo"])).to.equal(["new"]);
+    option.completer((prefix) => ["legacy"]);
+    expect(option.hasContextCompleter()).to.equal(false);
+    expect(option.complete("", ["foo"])).to.equal(["legacy"]);
+    option.completer((prefix, previous) => ["new"]);
+    expect(option.completer(null)).to.equal(option);
+    expect(option.hasCompleter()).to.equal(false);
+    expect(option.hasContextCompleter()).to.equal(false);
+}

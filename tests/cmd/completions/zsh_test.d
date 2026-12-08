@@ -127,3 +127,27 @@ unittest {
 unittest {
     expect(ZshCompletion.generate(completionProgram())).to.not.contain("_suggest");
 }
+
+@("Generate completion history for a variadic argument")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("paths")
+        .option("-r, --registry <name>", "Registry")
+        .option("-v, --verbose", "Verbose")
+        .argument("<root>", "Root")
+        .argument("[path...]", "Path", (prefix, previous) => [prefix]));
+    const script = ZshCompletion.generate(program);
+    expect(script).to.contain("_app_suggest_variadic 'paths:1' 1 '-r' '--registry'");
+    expect(script).to.contain("'*:Path:_app_suggest_1'");
+    expect(script).to.contain(`completion suggest -- "$parameter" "$PREFIX" "${previous[@]}"`);
+}
+
+@("Generate completion history for repeated options and aliases")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("install")
+        .option("-a, --add [item]", "Item", (prefix, previous) => [prefix])
+        .option("--other [item]", "Other"));
+    const script = ZshCompletion.generate(program);
+    expect(script).to.contain("_app_suggest_repeated 'install:--add' 1 2 '-a' '--add' '-a' '--add' '--other'");
+    expect(script).to.contain(`cmd_completion_words=("${words[@]}")`);
+    expect(script).to.contain(`previous+=("${w#*=}")`);
+}

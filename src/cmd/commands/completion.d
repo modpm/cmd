@@ -9,12 +9,14 @@ import std.process;
 import std.stdio;
 import std.string : lastIndexOf;
 
+import cmd.argument;
 import cmd.command;
 import cmd.completions.bash;
 import cmd.completions.fish;
 import cmd.completions.nu;
 import cmd.completions.pwsh;
 import cmd.completions.zsh;
+import cmd.option;
 import cmd.program;
 
 /**
@@ -65,6 +67,7 @@ public @safe class CompletionCommand : Command {
                 .description("Print the suggestions for an option or argument")
                 .argument("<parameter>", "Option or argument to suggest values for, e.g. serve:--registry or serve:0")
                 .argument("[prefix]", "Typed prefix of the value", "")
+                .argument("[previous...]", "Previously entered values of the parameter")
                 .action((args) @system {
                     const parameter = args.argument("parameter");
                     const separator = parameter.lastIndexOf(':');
@@ -79,21 +82,27 @@ public @safe class CompletionCommand : Command {
                     }
 
                     const name = parameter[separator + 1..$];
-                    string[] delegate(string) const source;
+                    Option option;
+                    Argument argument;
                     if (name.startsWith("-")) {
                         foreach (opt; command.options)
                             if (opt.matches(name) && opt.hasCompleter())
-                                source = &opt.complete;
+                                option = opt;
                     } else {
                         const index = name.to!size_t.ifThrown(size_t.max);
                         if (index < command.arguments.length && command.arguments[index].hasCompleter())
-                            source = &command.arguments[index].complete;
+                            argument = command.arguments[index];
                     }
-                    if (source is null)
+                    if (option is null && argument is null)
                         error("no suggestions for parameter '" ~ parameter ~ "'", 2);
 
+                    const previous = args.hasArgument("previous") ? args.argumentList("previous") : null;
+                    if (!previous.empty() && argument !is null && !argument.variadic)
+                        error("previous values require a variadic argument or an option", 2);
+
                     try {
-                        foreach (value; source(args.argument("prefix")))
+                        const prefix = args.argument("prefix");
+                        foreach (value; argument is null ? option.complete(prefix, previous) : argument.complete(prefix, previous))
                             writeln(value);
                     } catch (Exception) {
                     }

@@ -80,7 +80,10 @@ package(cmd) final class FishCompletion {
             load.put("        case " ~ quote(path) ~ "\n" ~ lines.map!(l => "            " ~ l ~ "\n").join());
 
             foreach (opt; cmd.options) {
-                const code = value(opt.valueType, opt.hasCompleter(), path ~ ":" ~ names(opt)[$ - 1]);
+                const parameter = path ~ ":" ~ names(opt)[$ - 1];
+                const code = opt.hasContextCompleter()
+                    ? "printf '%s\\n' repeated " ~ quote(parameter) ~ " " ~ names(opt).map!(n => quote(n)).join(" ")
+                    : value(opt.valueType, opt.hasCompleter(), parameter);
                 if (code !is null)
                     option.put(
                         "        case " ~ names(opt).map!(n => quote(path ~ ":" ~ n)).join(" ") ~ "\n"
@@ -89,7 +92,11 @@ package(cmd) final class FishCompletion {
             }
 
             string argumentValue(size_t i) {
-                return value(cmd.arguments[i].valueType, cmd.arguments[i].hasCompleter(), path ~ ":" ~ i.to!string);
+                const arg = cmd.arguments[i];
+                const parameter = path ~ ":" ~ i.to!string;
+                if (arg.hasVariadicCompleter())
+                    return "printf '%s\\n' variadic " ~ quote(parameter) ~ " " ~ (i + 1).to!string;
+                return value(arg.valueType, arg.hasCompleter(), parameter);
             }
             if (cmd.arguments.length.iota.any!(i => argumentValue(i) !is null)) {
                 argument.put("        case " ~ quote(path) ~ "\n            switch $argv[2]\n");
@@ -145,12 +152,17 @@ function @FN@
     set -l ended 0
     set -l pending ''
     set -l npos 0
+    set -l positionals
+    set -l option_names
+    set -l option_values
     set -l entries (@FN@_load $cmd)
     set -l subs (@FN@_names s $entries)
     set -l opts (@FN@_names o $entries)
 
     for w in $words
         if test -n "$pending"
+            set -a option_names "$pending"
+            set -a option_values "$w"
             set pending ''
             continue
         end
@@ -161,7 +173,11 @@ function @FN@
             end
             if string match -q -- '-*' $w
                 contains -- $w @VERSION@; and return
-                if test (count $subs) -eq 0; and not string match -q -- '*=*' $w; and contains -- $w $opts
+                if string match -q -- '*=*' $w
+                    set -l pair (string split -m 1 -- '=' "$w")
+                    set -a option_names "$pair[1]"
+                    set -a option_values "$pair[2]"
+                else if test (count $subs) -eq 0; and contains -- $w $opts
                     set pending $w
                 end
                 continue
@@ -174,6 +190,7 @@ function @FN@
             set subs (@FN@_names s $entries)
             set opts (@FN@_names o $entries)
         else
+            set -a positionals "$w"
             set npos (math $npos + 1)
         end
     end
@@ -230,6 +247,25 @@ function @FN@
             end
         case dynamic
             for v in (@CALL@ completion suggest -- $spec[2] "$prefix" 2>/dev/null)
+                printf '%s\n' $pre$v
+            end
+        case repeated
+            set -l previous
+            for i in (seq (count $option_names))
+                if contains -- "$option_names[$i]" $spec[3..-1]
+                    set -a previous "$option_values[$i]"
+                end
+            end
+            for v in (@CALL@ completion suggest -- $spec[2] "$prefix" $previous 2>/dev/null)
+                printf '%s\n' $pre$v
+            end
+        case variadic
+            set -l previous
+            set -l start $spec[3]
+            if test $start -le (count $positionals)
+                set previous $positionals[$start..-1]
+            end
+            for v in (@CALL@ completion suggest -- $spec[2] "$prefix" $previous 2>/dev/null)
                 printf '%s\n' $pre$v
             end
     end
