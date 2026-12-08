@@ -64,7 +64,7 @@ public final @safe class Option : Flag {
      *
      * Format may include short name `-x` and/or long name `--name`, followed by parameter in `<>` (required) or `[]`
      * (optional). Example: "-o, --output <file>". The parameter name may be followed by `:` and a value type, e.g.,
-     * "-p, --port <port:int>" or "--format <format:json|yaml>".
+     * "-p, --port <port:int>" or "--format <format:json|yaml>". Negation syntax is not supported.
      *
      * Params:
      *   format = Formatted string.

@@ -42,6 +42,7 @@ public @safe class Program : Command {
     public Self versionOption(this Self)(Flag flag) pure nothrow
     in (version_ !is null, "Version is not set")
     in (versionOption_ is null, "Version option already set")
+    in (!flag.negatable, "Version option cannot be negatable")
     in (findDeclaredOptionInSubtree(flag.shortName) is null,
         "Option '" ~ findDeclaredOptionInSubtree(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
     in (findDeclaredOptionInSubtree(flag.longName) is null,
@@ -75,6 +76,7 @@ public @safe class Program : Command {
     /** Sets the help flag for the program and enables getting command help with it. */
     public Self helpOption(this Self)(Flag flag) pure nothrow
     in (helpOption_ is null, "Help option already set")
+    in (!flag.negatable, "Help option cannot be negatable")
     in (findDeclaredOptionInSubtree(flag.shortName) is null,
         "Option '" ~ findDeclaredOptionInSubtree(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
     in (findDeclaredOptionInSubtree(flag.longName) is null,

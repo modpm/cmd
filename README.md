@@ -88,8 +88,18 @@ ParsedArgs args = new Program("example")
     .option("--verbose", "Enable verbose output")
     .option("-q, --quiet", "Suppress output")
 
+    // Negatable flag
+    .option("-a, --[no-]adopt", "Adopt existing resources")
+
     .parse(argv);
 ```
+
+A negatable flag uses the `--[no-]name` syntax, optionally with a short alias. The example above accepts
+`-a` and `--adopt` as aliases, and `--no-adopt` as the opposing form. The positive and negative forms are
+mutually exclusive, but either form may be repeated. Use `args.hasFlag("adopt")` and `args.hasFlag("no-adopt")`
+to check the forms independently; `args.flag()` counts occurrences of each form.
+If neither form is supplied, both counts are zero. Negation is not supported by value-taking options or automatic
+help and version flags.
 
 ### Environment Variables
 

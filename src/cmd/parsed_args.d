@@ -27,19 +27,19 @@ public final @safe class ParsedArgs {
         this.program = program;
     }
 
-    /** Checks whether the given flag name is present. */
+    /** Checks whether the given flag name is present. For negatable flags, check each form separately. */
     public bool hasFlag(string name) const pure nothrow {
         return flag(name) > 0;
     }
 
-    /** Checks whether the given flag is present. */
+    /** Checks whether the given flag is present. For a negatable flag, checks the positive form only. */
     public bool hasFlag(const Flag flag) const pure nothrow {
         if (flag.longName !is null)
             return hasFlag("--" ~ flag.longName);
         return hasFlag("-" ~ flag.shortName);
     }
 
-    /** Returns the number of times the flag with the given name was passed. */
+    /** Returns the number of times the flag with the given name was passed. Counts the two forms of a negatable flag separately. */
     public uint flag(string name) const pure nothrow {
         if (auto p = name in flags)
             return *p;
@@ -51,7 +51,7 @@ public final @safe class ParsedArgs {
         return 0;
     }
 
-    /** Returns the number of times the given flag was passed. */
+    /** Returns the number of times the given flag was passed. For a negatable flag, counts the positive form only. */
     public uint flag(const Flag flag) const pure nothrow {
         if (flag.longName !is null)
             return this.flag("--" ~ flag.longName);
@@ -159,7 +159,12 @@ public final @safe class ParsedArgs {
             options["-" ~ option.shortName] = values;
     }
 
-    package void setFlag(const Flag flag, uint count) pure nothrow {
+    package void setFlag(const Flag flag, uint count, bool negative = false) pure nothrow
+    in (!negative || flag.negatable) {
+        if (negative) {
+            flags["--" ~ flag.negativeName()] = count;
+            return;
+        }
         if (flag.longName !is null)
             flags["--" ~ flag.longName] = count;
         if (flag.shortName !is null)

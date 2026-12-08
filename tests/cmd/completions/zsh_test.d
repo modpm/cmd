@@ -153,3 +153,11 @@ unittest {
     expect(script).to.contain(`if [[ $w == -?* ]]; then`);
     expect(script).to.contain(`previous+=("${w#*=}")`);
 }
+
+@("Generate both forms of negatable flags for Zsh")
+unittest {
+    auto program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    const script = ZshCompletion.generate(program);
+    expect(script).to.contain(`'*'{-a,--adopt,--no-adopt}'[Adopt]'`);
+    expect(script).to.not.contain("--[no-]adopt");
+}

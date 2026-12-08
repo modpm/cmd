@@ -155,3 +155,12 @@ unittest {
     expect(script).to.contain(`contains -- "$option_names[$i]" $spec[3..-1]`);
     expect(script).to.contain(`completion suggest -- $spec[2] "$prefix" $previous`);
 }
+
+@("Generate both forms of negatable flags for Fish")
+unittest {
+    auto program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    const script = FishCompletion.generate(program);
+    foreach (name; ["-a", "--adopt", "--no-adopt"])
+        expect(script).to.contain(" f '" ~ name ~ "' 'Adopt'");
+    expect(script).to.not.contain("--[no-]adopt");
+}

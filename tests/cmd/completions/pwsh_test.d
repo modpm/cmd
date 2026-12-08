@@ -148,3 +148,12 @@ unittest {
     expect(script).to.contain("'install:--add' = @('repeated', 'install:--add', '-a', '--add')");
     expect(script).to.contain(`$aliases -ccontains $optionNames[$i]`);
 }
+
+@("Generate both forms of negatable flags for PowerShell")
+unittest {
+    auto program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    const script = PwshCompletion.generate(program);
+    foreach (name; ["-a", "--adopt", "--no-adopt"])
+        expect(script).to.contain("            '" ~ name ~ "' = 'Adopt'\n");
+    expect(script).to.not.contain("--[no-]adopt");
+}

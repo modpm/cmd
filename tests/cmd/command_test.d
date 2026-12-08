@@ -573,3 +573,37 @@ unittest {
     auto program = new TestProgram("app").option("--add [item]", "Item", null);
     expect(program.options[0].hasCompleter()).to.equal(false);
 }
+
+@("Register negatable flags through formatted and object-based builders")
+unittest {
+    auto flag = Flag.fromString("--[no-]adopt", "Adopt");
+    auto program = new TestProgram("app").flag(flag).option("--[no-]colour", "Colour");
+    static assert(is(typeof(program) == TestProgram));
+    expect(program.flags.length).to.equal(2);
+    expect(program.flags[0] is flag).to.equal(true);
+    expect(parseOk(program, "--no-adopt", "--colour").hasFlag("no-adopt")).to.equal(true);
+    expect(parseOk(program, "--no-adopt", "--colour").hasFlag("colour")).to.equal(true);
+}
+
+@("Reject collisions with either form of a negatable flag in either registration order")
+unittest {
+    foreach (format; ["--adopt", "--no-adopt", "--adopt <value>", "--no-adopt [value]"]) {
+        auto command = new Command("app").option("-a, --[no-]adopt", "Adopt");
+        expect({ command.option(format, "Other"); }).to.throwException!AssertError;
+        auto reversed = new Command("app").option(format, "Other");
+        expect({ reversed.option("-a, --[no-]adopt", "Adopt"); }).to.throwException!AssertError;
+    }
+    auto command = new Command("app").option("--[no-]adopt", "Adopt");
+    auto failure = collectException!AssertError(command.option("--no-adopt", "Other"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--no-adopt' already exists");
+    expect({ command.option("--[no-]no-adopt", "Other"); }).to.throwException!AssertError;
+}
+
+@("Reject negation syntax on value-taking options")
+unittest {
+    foreach (format; ["--[no-]adopt <value>", "--[no-]adopt [value]", "--[no-]adopt[value]", "--adopt--[no-]x"])
+        expect({ new Command("app").option(format, "Adopt"); }).to.throwException!AssertError;
+    expect({ Option.fromString("--[no-]adopt <value>", "Adopt"); }).to.throwException!AssertError;
+    expect({ Option.fromString("--[no-]adopt [value]", "Adopt"); }).to.throwException!AssertError;
+}

@@ -168,3 +168,12 @@ unittest {
     expect(script).to.contain(`let options = ["-a" "--add" "--other"]`);
     expect(script).to.contain(`"completion" "suggest" "--" "install:--add" $prefix ...$previous`);
 }
+
+@("Generate both forms of negatable flags for Nushell")
+unittest {
+    auto program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    const script = NuCompletion.generate(program);
+    expect(script).to.contain("        --adopt(-a) # Adopt\n");
+    expect(script).to.contain("        --no-adopt # Adopt\n");
+    expect(script).to.not.contain("--[no-]adopt");
+}

@@ -191,3 +191,28 @@ unittest {
     expect({ program.versionOption("--version", "d"); }).to.not.throwException!AssertError;
     expect({ program.helpOption("--help", "d"); }).to.not.throwException!AssertError;
 }
+
+@("Reject negatable global help and version flags")
+unittest {
+    expect({ new Program("app").helpOption("--[no-]help", "Help"); }).to.throwException!AssertError;
+    expect({ new Program("app").versionString("1").versionOption("--[no-]version", "Version"); })
+        .to.throwException!AssertError;
+}
+
+@("Detect global collisions with negative flag forms in either registration order")
+unittest {
+    auto program = new Program("app").helpOption("--no-adopt", "Help");
+    auto child = new Command("sub").option("--[no-]adopt", "Adopt");
+    auto failure = collectException!AssertError(program.command(child));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Subcommand contains an option with a name already used by a global option");
+
+    auto attached = new Command("sub");
+    program.command(attached);
+    expect({ attached.option("--[no-]adopt", "Adopt"); }).to.throwException!AssertError;
+
+    auto reversed = new Program("app").command(new Command("sub").option("--[no-]adopt", "Adopt"));
+    failure = collectException!AssertError(reversed.helpOption("--no-adopt", "Help"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--no-adopt' already exists");
+}

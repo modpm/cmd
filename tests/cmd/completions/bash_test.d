@@ -138,3 +138,11 @@ unittest {
     expect(script).to.contain(`option_values+=("${w#*=}")`);
     expect(script).to.contain(`previous+=("${option_values[i]}")`);
 }
+
+@("Generate both forms of negatable flags for Bash")
+unittest {
+    auto program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    const script = BashCompletion.generate(program);
+    expect(script).to.contain("flags='-a --adopt --no-adopt'");
+    expect(script).to.not.contain("--[no-]adopt");
+}
