@@ -28,6 +28,8 @@ public @safe class Section {
     /**
      * Constructs a new section.
      *
+     * Precondition: The title must not be null.
+     *
      * Params:
      *   title = Title of the section.
      *   body = Main body text of the section, or `null`.
@@ -104,6 +106,8 @@ public @safe class Document {
 
     /**
      * Adds a section to this document.
+     *
+     * Precondition: The title must not be null.
      *
      * Params:
      *   title = Title of the section.

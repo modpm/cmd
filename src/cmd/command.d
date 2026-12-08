@@ -38,6 +38,8 @@ public @safe class Command {
     /**
      * Constructs a new command with the given name.
      *
+     * Precondition: The name must be non-empty.
+     *
      * Params:
      *   name = Name of the command.
      */
@@ -267,16 +269,20 @@ public @safe class Command {
         return versionFlag !is null && versionFlag.hasName(name) ? versionFlag : null;
     }
 
-    private bool conflictsWithGlobalOptions(const(Command) cmd) const pure nothrow @nogc {
+    private string conflictingGlobalOptionName(const(Command) cmd) const pure nothrow {
         auto program = rootProgram();
         if (program is null)
-            return false;
+            return null;
         const(Flag)[2] globalFlags = [program.helpOption(), program.versionOption()];
-        foreach (flag; globalFlags)
-            if (flag !is null && (cmd.findDeclaredOptionInSubtree(flag.shortName) !is null
-                || cmd.findDeclaredOptionInSubtree(flag.longName) !is null))
-                return true;
-        return false;
+        foreach (flag; globalFlags) {
+            if (flag is null)
+                continue;
+            if (cmd.findDeclaredOptionInSubtree(flag.shortName) !is null)
+                return flag.prefixedName(flag.shortName);
+            if (cmd.findDeclaredOptionInSubtree(flag.longName) !is null)
+                return flag.prefixedName(flag.longName);
+        }
+        return null;
     }
 
     private void link(Command[] parent) pure nothrow {
@@ -287,13 +293,18 @@ public @safe class Command {
 
     /**
      * Adds a subcommand.
+     *
+     * Precondition: The subcommand must not be null or already have a command chain, and adding it must not
+     * create a circular command hierarchy. This command must have no arguments or subcommand with the same name.
+     * No flag or option name in the subcommand subtree may clash with a global help or version flag.
      */
     public Self add(this Self)(Command cmd) pure nothrow
     in (cmd.chain is null, "Subcommand already has a command chain")
     in (!cmd.containsCommand(this), "Cannot create a circular command hierarchy")
     in (arguments.empty(), "Cannot add subcommands to a command that has arguments")
     in (findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists")
-    in (!conflictsWithGlobalOptions(cmd), "Subcommand contains an option with a name already used by a global option") {
+    in (conflictingGlobalOptionName(cmd) is null,
+        "Option '" ~ conflictingGlobalOptionName(cmd) ~ "' already exists") {
         cmd.link(chain);
         subcommands ~= cmd;
         return cast(Self) this;
@@ -306,6 +317,9 @@ public @safe class Command {
 
     /**
      * Adds an option.
+     *
+     * Precondition: The option must not be null. Neither of its names may clash with any flag or option name
+     * in this command or with a global help or version flag, regardless of short or long name prefixes.
      */
     public Self add(this Self)(Option option) pure nothrow
     in (findConflictingOption(option.shortName) is null,
@@ -322,7 +336,11 @@ public @safe class Command {
     }
 
     /**
-     * Adds a flag. For a negatable flag, the negative name must also be free of collisions.
+     * Adds a flag.
+     *
+     * Precondition: The flag must not be null. None of its names (including the negative name if negatable)
+     * may clash with any flag or option name in this command or with a global help or version flag,
+     * regardless of short or long name prefixes.
      */
     public Self add(this Self)(Flag flag) pure nothrow
     in (findConflictingOption(flag.shortName) is null,
@@ -342,6 +360,9 @@ public @safe class Command {
 
     /**
      * Adds an argument.
+     *
+     * Precondition: The argument must not be null. This command must have no subcommands, no argument with
+     * the same name, and no existing variadic argument.
      */
     public Self add(this Self)(Argument arg) pure nothrow
     in (subcommands.empty(), "Cannot add arguments to a command that has subcommands")
@@ -358,6 +379,9 @@ public @safe class Command {
 
     /**
      * Adds an option or flag from formatted string. Use `--[no-]name` for a negatable flag.
+     *
+     * Precondition: The format and any applicable default value must satisfy the requirements of `Option.fromString`
+     * or `Flag.fromString`, as appropriate. The resulting definition must satisfy the corresponding `add` preconditions.
      *
      * Params:
      *   format = Formatted string defining option or flag.
@@ -388,6 +412,9 @@ public @safe class Command {
     /**
      * Adds an option from formatted string with a function that provides the suggestions for its value.
      *
+     * Precondition: The format must satisfy the requirements of `Option.fromString`, and the resulting option
+     * must satisfy the option `add` preconditions.
+     *
      * Params:
      *   format = Formatted string defining the option.
      *   description = Description of the option.
@@ -404,6 +431,9 @@ public @safe class Command {
     /**
      * Adds an option from formatted string with a default value and a function that provides the suggestions for its
      * value.
+     *
+     * Precondition: The format and default value must satisfy the requirements of `Option.fromString`, and the
+     * resulting option must satisfy the option `add` preconditions.
      *
      * Params:
      *   format = Formatted string defining the option.
@@ -481,6 +511,9 @@ public @safe class Command {
     /**
      * Adds an argument from formatted string.
      *
+     * Precondition: The format and default value must satisfy the requirements of `Argument.fromString`, and the
+     * resulting argument must satisfy the argument `add` preconditions.
+     *
      * Params:
      *   format = Formatted string defining the argument.
      *   description = Description of the argument.
@@ -492,6 +525,9 @@ public @safe class Command {
 
     /**
      * Adds an argument from formatted string with a function that provides the suggestions for its value.
+     *
+     * Precondition: The format must satisfy the requirements of `Argument.fromString`, and the resulting argument
+     * must satisfy the argument `add` preconditions.
      *
      * Params:
      *   format = Formatted string defining the argument.
@@ -510,13 +546,17 @@ public @safe class Command {
      * Adds an argument from formatted string with a default value and a function that provides the suggestions for its
      * value.
      *
+     * Precondition: The format and default value must satisfy the requirements of `Argument.fromString`, and the
+     * resulting argument must satisfy the argument `add` preconditions.
+     *
      * Params:
      *   format = Formatted string defining the argument.
      *   description = Description of the argument.
      *   defaultValue = Default value of the argument, or `null`.
      *   completer = Function receiving the typed prefix of the value and returning the suggestions.
      */
-    public Self argument(this Self)(string format,
+    public Self argument(this Self)(
+        string format,
         string description,
         string defaultValue,
         string[] delegate(string prefix) @system completer,

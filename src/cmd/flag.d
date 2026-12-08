@@ -30,7 +30,10 @@ public @safe class Flag {
     public static const enum PADDING_MISSING_SHORT = "    ";
 
     /**
-     * Constructs a flag. A negatable flag must have a long name.
+     * Constructs a flag.
+     *
+     * Precondition: At least one name must be provided. A non-null short name must consist of one byte,
+     * and a non-null long name must be non-empty and contain no spaces. A negatable flag must have a long name.
      *
      * Params:
      *   shortName = Single-character short name, or `null`.
@@ -56,6 +59,10 @@ public @safe class Flag {
      * Format may include short name `-x` and/or long name `--name`, comma-separated.
      * Use `--[no-]name` to accept both `--name` and `--no-name`, which are mutually exclusive.
      * Negation is not supported by value-taking options or automatic help and version flags.
+     *
+     * Precondition: The format must contain at most one short and one long name, with the corresponding
+     * `-` and `--` prefixes. At least one name must be present, and both names must satisfy the constructor
+     * preconditions.
      *
      * Params:
      *   format = Formatted string.
