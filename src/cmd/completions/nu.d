@@ -116,8 +116,8 @@ package(cmd) final class NuCompletion {
                     }
                 } else {
                     completers.put(
-                        "    def " ~ quote(name) ~ " [context: string] {\n"
-                        ~ "        let prefix = ($context | split row \" \" | last)\n"
+                        "    def " ~ quote(name) ~ " [buffer: string] {\n"
+                        ~ "        let prefix = ($buffer | split row \" \" | last)\n"
                         ~ "        try { run-external " ~ quote(program.name()) ~ " \"completion\" \"suggest\" \"--\" " ~ quote(parameter)
                         ~ " $prefix | lines } catch { [] }\n"
                         ~ "    }\n\n"
