@@ -347,6 +347,30 @@ command.argument("<branch>", "Branch to check out", prefix => listBranches(prefi
 
 `Option` and `Argument` provide the same through `completer`.
 
+For variadic arguments and repeatable options, a completion function can also receive the values already entered
+for that parameter:
+
+```d
+command.argument("[path...]", "Path", (string prefix, const(string)[] previous) {
+    return listChildren(previous, prefix);
+});
+```
+
+For options, both short and long spellings contribute to the same history:
+
+```d
+command.option("-a, --add [item]", "Items to add", (string prefix, const(string)[] previous) {
+    return availableItems.filter!(item => !previous.canFind(item)).array();
+});
+```
+
+`previous` contains completed values of the same parameter in order, excluding the current prefix, other parameters,
+flags, default values and environment-variable fallbacks. For example, `app -a foo --add=bar -a b<TAB>` passes
+`"b"` as the prefix and `["foo", "bar"]` as the previous values.
+The two-parameter overload is also available on `Argument.completer` and `Option.completer`. Existing one-parameter
+completion functions continue to work unchanged. Context-aware Nushell completion requires Nushell 0.116 or later.
+Regenerate shell completion scripts to use the new overload.
+
 ## Error Handling
 
 The library provides clear error messages for common mistakes during args parsing and exits with status code `2`:

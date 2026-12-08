@@ -394,6 +394,64 @@ public @safe class Command {
     }
 
     /**
+     * Adds an option with a completion function receiving the prefix and its previously entered values.
+     *
+     * Precondition: The format must satisfy the requirements of `Option.fromString`, and the resulting option
+     * must satisfy the option `add` preconditions.
+     *
+     * Params:
+     *   format = Formatted string defining the option.
+     *   description = Description of the option.
+     *   completer = Function receiving the typed prefix and completed values of this option, regardless of spelling,
+     *               excluding the current value, and returning suggestions.
+     */
+    public Self option(this Self)(
+        string format,
+        string description,
+        string[] delegate(string prefix, const(string)[] previous) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.option(format, description, null, completer);
+    }
+
+    /**
+     * Adds an option with a default value and a completion function receiving the prefix and its
+     * previously entered values.
+     *
+     * Precondition: The format and default value must satisfy the requirements of `Option.fromString`, and the
+     * resulting option must satisfy the option `add` preconditions.
+     *
+     * Params:
+     *   format = Formatted string defining the option.
+     *   description = Description of the option.
+     *   defaultValue = Default value of the option, or `null`.
+     *   completer = Function receiving the typed prefix and completed values of this option, regardless of spelling,
+     *               excluding the current value, and returning suggestions.
+     */
+    public Self option(this Self)(
+        string format,
+        string description,
+        string defaultValue,
+        string[] delegate(string prefix, const(string)[] previous) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.add(Option.fromString(format, description, defaultValue).completer(completer));
+    }
+
+    /// Adds an option without a default value or completion function.
+    public Self option(this Self)(string format, string description, typeof(null) defaultValue) pure nothrow {
+        return cast(Self) this.option(format, description);
+    }
+
+    /// Adds an option with a default value and without a completion function.
+    public Self option(this Self)(
+        string format,
+        string description,
+        string defaultValue,
+        typeof(null) completer,
+    ) pure nothrow {
+        return cast(Self) this.add(Option.fromString(format, description, defaultValue));
+    }
+
+    /**
      * Adds an argument from formatted string.
      *
      * Params:
@@ -437,6 +495,64 @@ public @safe class Command {
         string[] delegate(string prefix) @system completer,
     ) pure nothrow {
         return cast(Self) this.add(Argument.fromString(format, description, defaultValue).completer(completer));
+    }
+
+    /**
+     * Adds a variadic argument with a completion function receiving the prefix and its previously entered values.
+     *
+     * Precondition: The format must describe a variadic argument and satisfy the requirements of
+     * `Argument.fromString`. The resulting argument must satisfy the argument `add` preconditions.
+     *
+     * Params:
+     *   format = Formatted string defining the variadic argument.
+     *   description = Description of the argument.
+     *   completer = Function receiving the typed prefix and completed values of this argument, excluding the current
+     *               value, and returning suggestions.
+     */
+    public Self argument(this Self)(
+        string format,
+        string description,
+        string[] delegate(string prefix, const(string)[] previous) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.argument(format, description, null, completer);
+    }
+
+    /**
+     * Adds a variadic argument with a default value and a completion function receiving the prefix and its
+     * previously entered values.
+     *
+     * Precondition: The format must describe a variadic argument. The format and default value must satisfy
+     * the requirements of `Argument.fromString`, and the argument must satisfy the argument `add` preconditions.
+     *
+     * Params:
+     *   format = Formatted string defining the variadic argument.
+     *   description = Description of the argument.
+     *   defaultValue = Default value of the argument, or `null`.
+     *   completer = Function receiving the typed prefix and completed values of this argument, excluding the current
+     *               value, and returning suggestions.
+     */
+    public Self argument(this Self)(
+        string format,
+        string description,
+        string defaultValue,
+        string[] delegate(string prefix, const(string)[] previous) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.add(Argument.fromString(format, description, defaultValue).completer(completer));
+    }
+
+    /// Adds an argument without a default value or completion function.
+    public Self argument(this Self)(string format, string description, typeof(null) defaultValue) pure nothrow {
+        return cast(Self) this.argument(format, description);
+    }
+
+    /// Adds an argument with a default value and without a completion function.
+    public Self argument(this Self)(
+        string format,
+        string description,
+        string defaultValue,
+        typeof(null) completer,
+    ) pure nothrow {
+        return cast(Self) this.argument(format, description, defaultValue);
     }
 
     /**

@@ -212,3 +212,40 @@ unittest {
     expect(argument.complete("ab")).to.equal(["ab!"]);
     expect(argument.complete("")).to.equal(["!"]);
 }
+
+@("Provide previous values to a variadic completer in order")
+unittest {
+    auto argument = Argument.fromString("[path...]", "Path");
+    expect(argument.completer((prefix, previous) {
+        string[] values = [prefix];
+        foreach (value; previous)
+            values ~= value;
+        return values;
+    })).to.equal(argument);
+    expect(argument.hasCompleter()).to.equal(true);
+    expect(argument.hasVariadicCompleter()).to.equal(true);
+    expect(argument.complete("r")).to.equal(["r"]);
+    expect(argument.complete("", ["remote", "two words", "", "-x", "a=b"]))
+        .to.equal(["", "remote", "two words", "", "-x", "a=b"]);
+}
+
+@("Reject context-aware completers on non-variadic arguments")
+unittest {
+    expect({
+        Argument.fromString("<path>", "Path").completer((prefix, previous) => [prefix]);
+    }).to.throwException!AssertError;
+}
+
+@("Replace and clear variadic completion delegates")
+unittest {
+    auto argument = Argument.fromString("[path...]", "Path").completer((prefix) => ["old"]);
+    argument.completer((prefix, previous) => ["new"]);
+    expect(argument.complete("", ["remote"])).to.equal(["new"]);
+    argument.completer((prefix) => ["legacy"]);
+    expect(argument.hasVariadicCompleter()).to.equal(false);
+    expect(argument.complete("", ["remote"])).to.equal(["legacy"]);
+    argument.completer((prefix, previous) => ["new"]);
+    expect(argument.completer(null)).to.equal(argument);
+    expect(argument.hasCompleter()).to.equal(false);
+    expect(argument.hasVariadicCompleter()).to.equal(false);
+}

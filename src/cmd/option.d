@@ -25,6 +25,7 @@ public final @safe class Option : Flag {
     private string environmentVariableName;
 
     private string[] delegate(string) @system completer_;
+    private string[] delegate(string, const(string)[]) @system contextCompleter;
 
     /**
      * Constructs an option.
@@ -109,6 +110,28 @@ public final @safe class Option : Flag {
      */
     public Option completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
         completer_ = source;
+        contextCompleter = null;
+        return this;
+    }
+
+    /**
+     * Sets a completion function receiving the previously entered values of this option.
+     *
+     * Params:
+     *   source = Function receiving the typed prefix and completed values of this option, in order,
+     *            regardless of the short or long name used. Defaults and environment fallbacks are excluded.
+     *            The shell filters the suggestions by the prefix.
+     */
+    public Option completer(string[] delegate(string prefix, const(string)[] previous) @system source) pure nothrow @nogc {
+        completer_ = null;
+        contextCompleter = source;
+        return this;
+    }
+
+    /// Removes the completion function.
+    public Option completer(typeof(null) source) pure nothrow @nogc {
+        completer_ = null;
+        contextCompleter = null;
         return this;
     }
 
@@ -129,11 +152,15 @@ public final @safe class Option : Flag {
     }
 
     package(cmd) bool hasCompleter() const pure nothrow @nogc {
-        return completer_ !is null;
+        return completer_ !is null || contextCompleter !is null;
     }
 
-    package(cmd) string[] complete(string prefix) const @system in (hasCompleter()) {
-        return completer_(prefix);
+    package(cmd) bool hasContextCompleter() const pure nothrow @nogc {
+        return contextCompleter !is null;
+    }
+
+    package(cmd) string[] complete(string prefix, const(string)[] previous = null) const @system in (hasCompleter()) {
+        return hasContextCompleter() ? contextCompleter(prefix, previous) : completer_(prefix);
     }
 
     /**

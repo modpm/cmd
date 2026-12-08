@@ -102,7 +102,7 @@ unittest {
     auto script = BashCompletion.generate(program);
     expect(script).to.contain("'install:-r'|'install:--registry') kind=dynamic; parameter='install:--registry' ;;");
     expect(script).to.contain("'install:-f'|'install:--format') kind=dynamic; parameter='install:--format' ;;");
-    expect(script).to.not.contain("values=");
+    expect(script).to.not.contain("kind=words; values=");
     expect(script).to.contain("'install')\n            case \"$2\" in\n                0) kind=dynamic; parameter='install:0' ;;\n");
     expect(script).to.contain("<('app' completion suggest -- \"$parameter\" \"$prefix\" 2>/dev/null)");
 }
@@ -110,4 +110,29 @@ unittest {
 @("Omit dynamic completion without custom completers")
 unittest {
     expect(BashCompletion.generate(completionProgram())).to.not.contain("kind=dynamic");
+}
+
+@("Generate completion history for a variadic argument")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("paths")
+        .option("-r, --registry <name>", "Registry")
+        .option("-v, --verbose", "Verbose")
+        .argument("<root>", "Root")
+        .argument("[path...]", "Path", (prefix, previous) => [prefix]));
+    const script = BashCompletion.generate(program);
+    expect(script).to.contain("*) kind=variadic; parameter='paths:1'; start=1 ;;");
+    expect(script).to.contain(`positionals+=("$w")`);
+    expect(script).to.contain(`previous=("${positionals[@]:start}")`);
+    expect(script).to.contain(`completion suggest -- "$parameter" "$prefix" "${previous[@]}"`);
+}
+
+@("Generate completion history for repeated options and aliases")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("install")
+        .option("-a, --add [item]", "Item", (prefix, previous) => [prefix])
+        .option("--other [item]", "Other"));
+    const script = BashCompletion.generate(program);
+    expect(script).to.contain("'install:-a'|'install:--add') kind=repeated; parameter='install:--add'; aliases='-a --add' ;;");
+    expect(script).to.contain(`option_values+=("${w#*=}")`);
+    expect(script).to.contain(`previous+=("${option_values[i]}")`);
 }

@@ -139,3 +139,30 @@ unittest {
 unittest {
     expect(NuCompletion.generate(completionProgram())).to.not.contain("suggest");
 }
+
+@("Generate completion history for a variadic argument")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("paths")
+        .option("-r, --registry <name>", "Registry")
+        .option("-v, --verbose", "Verbose")
+        .argument("<root>", "Root")
+        .argument("[path...]", "Path", (prefix, previous) => [prefix]));
+    const script = NuCompletion.generate(program);
+    expect(script).to.contain(`def "nu-complete app paths path" [place: record, token: record]`);
+    expect(script).to.contain(`let options = ["-r" "--registry"]`);
+    expect(script).to.contain(`for raw in ($place.command | skip 1 | drop 1)`);
+    expect(script).to.contain(`let previous = ($positionals | skip 1)`);
+    expect(script).to.contain(`"completion" "suggest" "--" "paths:1" $prefix ...$previous`);
+}
+
+@("Generate completion history for repeated options and aliases")
+unittest {
+    auto program = new TestProgram("app").command(new TestCommand("install")
+        .option("-a, --add [item]", "Item", (prefix, previous) => [prefix])
+        .option("--other [item]", "Other"));
+    const script = NuCompletion.generate(program);
+    expect(script).to.contain(`def "nu-complete app install add" [place: record, token: record]`);
+    expect(script).to.contain(`let aliases = ["-a" "--add"]`);
+    expect(script).to.contain(`let options = ["-a" "--add" "--other"]`);
+    expect(script).to.contain(`"completion" "suggest" "--" "install:--add" $prefix ...$previous`);
+}

@@ -91,14 +91,20 @@ package(cmd) final class PwshCompletion {
             );
 
             foreach (opt; cmd.options) {
-                const spec = value(opt.valueType, opt.hasCompleter(), path ~ ":" ~ names(opt)[$ - 1]);
+                const parameter = path ~ ":" ~ names(opt)[$ - 1];
+                const spec = opt.hasContextCompleter()
+                    ? ["repeated", parameter] ~ names(opt)
+                    : value(opt.valueType, opt.hasCompleter(), parameter);
                 if (spec !is null)
                     foreach (name; names(opt))
                         values.put("    " ~ quote(path ~ ":" ~ name) ~ " = @(" ~ spec.map!(s => quote(s)).join(", ") ~ ")\n");
             }
 
             foreach (i, arg; cmd.arguments) {
-                const spec = value(arg.valueType, arg.hasCompleter(), path ~ ":" ~ i.to!string);
+                const parameter = path ~ ":" ~ i.to!string;
+                const spec = arg.hasVariadicCompleter()
+                    ? ["variadic", parameter, i.to!string]
+                    : value(arg.valueType, arg.hasCompleter(), parameter);
                 const index = arg.variadic && i + 1 == cmd.arguments.length ? "*" : i.to!string;
                 if (spec !is null)
                     values.put("    " ~ quote(path ~ ":" ~ index) ~ " = @(" ~ spec.map!(s => quote(s)).join(", ") ~ ")\n");
@@ -149,8 +155,13 @@ Register-ArgumentCompleter -Native -CommandName @NAME@ -ScriptBlock {
     $ended = $false
     $pending = $null
     $npos = 0
+    $positionals = @()
+    $optionNames = @()
+    $optionValues = @()
     foreach ($w in $words) {
         if ($pending) {
+            $optionNames += ,$pending
+            $optionValues += ,$w
             $pending = $null
             continue
         }
@@ -161,7 +172,11 @@ Register-ArgumentCompleter -Native -CommandName @NAME@ -ScriptBlock {
             }
             if ($w.StartsWith('-')) {
                 if ($versionNames -contains $w) { return & $nothing }
-                if ($node.Subs.Count -eq 0 -and -not $w.Contains('=') -and $node.Opts.Contains($w)) {
+                if ($w -cmatch '^(-[^=]*)=(.*)$') {
+                    $optionNames += ,$Matches[1]
+                    $optionValues += ,$Matches[2]
+                }
+                elseif ($node.Subs.Count -eq 0 -and $node.Opts.Contains($w)) {
                     $pending = $w
                 }
                 continue
@@ -173,6 +188,7 @@ Register-ArgumentCompleter -Native -CommandName @NAME@ -ScriptBlock {
             $node = $data[$cmd]
         }
         else {
+            $positionals += ,$w
             $npos++
         }
     }
@@ -234,6 +250,29 @@ Register-ArgumentCompleter -Native -CommandName @NAME@ -ScriptBlock {
             foreach ($v in @(& @NAME@ completion suggest -- $spec[1] $prefix 2>$null)) {
                 if ($v.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
                     $found += $Result::new($pre + $v, $v, 'ParameterValue', $v)
+                }
+            }
+        }
+        'repeated' {
+            $previous = @()
+            $aliases = $spec[2..($spec.Count - 1)]
+            for ($i = 0; $i -lt $optionNames.Count; $i++) {
+                if ($aliases -ccontains $optionNames[$i]) { $previous += ,$optionValues[$i] }
+            }
+            foreach ($v in @(& @NAME@ completion suggest -- $spec[1] $prefix @previous 2>$null)) {
+                if ($v.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $found += $Result::new($pre + $v, $v, 'ParameterValue', $v)
+                }
+            }
+        }
+        'variadic' {
+            $previous = @()
+            for ($i = [int]$spec[2]; $i -lt $positionals.Count; $i++) {
+                $previous += ,$positionals[$i]
+            }
+            foreach ($v in @(& @NAME@ completion suggest -- $spec[1] $prefix @previous 2>$null)) {
+                if ($v.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $found += $Result::new($v, $v, 'ParameterValue', $v)
                 }
             }
         }
