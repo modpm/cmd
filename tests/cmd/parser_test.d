@@ -253,6 +253,50 @@ unittest {
     expect(missing.msg).to.equal("Argument 'output' not found");
 }
 
+@("Accept a standalone hyphen as a literal positional argument")
+unittest {
+    foreach (format; ["<input>", "<input:string>", "<input:file>", "<input:dir>", "<input:-|other>"]) {
+        Program program = new TestProgram("app").argument(format, "Input");
+        expect(parseOk(program, "-").argument("input")).to.equal("-");
+        expect(parseOk(program, "--", "-").argument("input")).to.equal("-");
+    }
+}
+
+@("Preserve standalone hyphens among variadic arguments and options")
+unittest {
+    Program program = new TestProgram("app")
+        .option("-v, --verbose", "Verbose")
+        .option("-o, --output <path:file>", "Output")
+        .argument("<inputs:file...>", "Inputs");
+
+    auto parsed = parseOk(program, "-", "first.txt", "-v", "-o", "-", "-", "--", "-");
+    expect(parsed.argumentList("inputs")).to.equal(["-", "first.txt", "-", "-"]);
+    expect(parsed.option("output")).to.equal("-");
+    expect(parsed.flag("verbose")).to.equal(1);
+    expect(parseOk(program, "-o=-", "-").option("output")).to.equal("-");
+    assertFails(program, "unknown option '-x'", "-", "-x");
+}
+
+@("Validate a standalone hyphen like any other positional argument")
+unittest {
+    assertFails(new TestProgram("app"), "unexpected argument '-'", "-");
+    assertFails(new TestProgram("app").argument("<count:int>", "Count"),
+        "invalid value '-' for argument 'count': expected an integer", "-");
+    assertFails(new TestProgram("app").argument("<format:json|yaml>", "Format"),
+        "invalid value '-' for argument 'format': expected one of: json, yaml", "-");
+}
+
+@("Treat a standalone hyphen as a command token during subcommand resolution")
+unittest {
+    auto sub = new TestCommand("sub").argument("<input:file>", "Input")
+        .option("-o, --output [path:file]", "Output");
+    Program program = new TestProgram("app").command(sub);
+    expect(parseOk(program, "sub", "-").argument("input")).to.equal("-");
+    expect(parseOk(program, "-o=-", "sub", "-").option("output")).to.equal("-");
+    assertFails(program, "unknown command '-'", "-", "sub");
+    assertFails(program, "unknown option '-o' for command 'app'", "-o", "-", "sub");
+}
+
 @("Reject missing and surplus positional arguments")
 unittest {
     Program program = new TestProgram("app").argument("<input>", "Input");

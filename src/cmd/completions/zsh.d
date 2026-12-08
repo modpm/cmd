@@ -134,7 +134,7 @@ package(cmd) final class ZshCompletion {
                     : "")
                     ~ "    local context state state_descr line\n"
                     ~ "    typeset -A opt_args\n\n"
-                    ~ "    _arguments -C -s -S -A '-*' \\\n"
+                    ~ "    _arguments -C -s -S -A '-?*' \\\n"
                     ~ specs.map!(s => "        " ~ s).join(" \\\n") ~ "\n\n"
                     ~ "    case $state in\n"
                     ~ "        command)\n"
@@ -199,7 +199,7 @@ package(cmd) final class ZshCompletion {
                             ~ "        if ((pending)); then pending=0; continue; fi\n"
                             ~ "        if ((!ended)); then\n"
                             ~ "            if [[ $w == -- ]]; then ended=1; continue; fi\n"
-                            ~ "            if [[ $w == -* ]]; then\n"
+                            ~ "            if [[ $w == -?* ]]; then\n"
                             ~ "                if (( ${option_names[(Ie)$w]} )); then pending=1; fi\n"
                             ~ "                continue\n"
                             ~ "            fi\n"
@@ -236,7 +236,7 @@ package(cmd) final class ZshCompletion {
                 if (( ${target_names[(Ie)$name]} )); then previous+=("${w#*=}"); fi
                 continue
             fi
-            if [[ $w == -* ]]; then
+            if [[ $w == -?* ]]; then
                 if ((depth == 0 && ${option_names[(Ie)$w]})); then pending=$w; fi
                 continue
             fi

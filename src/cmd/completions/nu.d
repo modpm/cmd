@@ -73,7 +73,7 @@ package(cmd) final class NuCompletion {
                 continue
             }
             if $word == "--" { break }
-            if ($word | str starts-with "-") {
+            if ($word != "-") and ($word | str starts-with "-") {
                 let pair = ($word | split row --number 2 "=")
                 if ($pair | length) == 2 {
                     if $pair.0 in $aliases {
@@ -101,7 +101,7 @@ package(cmd) final class NuCompletion {
                             ~ "            let word = (cmd-completion-word $raw)\n"
                             ~ "            if not $ended {\n"
                             ~ "                if $word == \"--\" { $ended = true; continue }\n"
-                            ~ "                if ($word | str starts-with \"-\") {\n"
+                            ~ "                if ($word != \"-\") and ($word | str starts-with \"-\") {\n"
                             ~ "                    if $word in $options { $pending = true }\n"
                             ~ "                    continue\n"
                             ~ "                }\n"

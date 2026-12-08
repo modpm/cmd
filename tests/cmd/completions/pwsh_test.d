@@ -132,6 +132,8 @@ unittest {
         .argument("[path...]", "Path", (prefix, previous) => [prefix]));
     const script = PwshCompletion.generate(program);
     expect(script).to.contain("'paths:*' = @('variadic', 'paths:1', '1')");
+    expect(script).to.contain(`if ($w.Length -gt 1 -and $w.StartsWith('-')) {`);
+    expect(script).to.contain(`elseif (-not $ended -and $wordToComplete.StartsWith('-')) {`);
     expect(script).to.contain("$positionals += ,$w");
     expect(script).to.contain("completion suggest -- $spec[1] $prefix @previous");
 }

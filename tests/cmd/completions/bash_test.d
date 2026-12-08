@@ -121,6 +121,8 @@ unittest {
         .argument("[path...]", "Path", (prefix, previous) => [prefix]));
     const script = BashCompletion.generate(program);
     expect(script).to.contain("*) kind=variadic; parameter='paths:1'; start=1 ;;");
+    expect(script).to.contain(`if [[ $w == -?* ]]; then`);
+    expect(script).to.contain(`elif ((!end)) && [[ $cur == -* ]]; then`);
     expect(script).to.contain(`positionals+=("$w")`);
     expect(script).to.contain(`previous=("${positionals[@]:start}")`);
     expect(script).to.contain(`completion suggest -- "$parameter" "$prefix" "${previous[@]}"`);

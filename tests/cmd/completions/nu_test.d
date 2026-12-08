@@ -151,6 +151,7 @@ unittest {
     expect(script).to.contain(`def "nu-complete app paths path" [place: record, token: record]`);
     expect(script).to.contain(`let options = ["-r" "--registry"]`);
     expect(script).to.contain(`for raw in ($place.command | skip 1 | drop 1)`);
+    expect(script).to.contain(`if ($word != "-") and ($word | str starts-with "-") {`);
     expect(script).to.contain(`let previous = ($positionals | skip 1)`);
     expect(script).to.contain(`"completion" "suggest" "--" "paths:1" $prefix ...$previous`);
 }
@@ -162,6 +163,7 @@ unittest {
         .option("--other [item]", "Other"));
     const script = NuCompletion.generate(program);
     expect(script).to.contain(`def "nu-complete app install add" [place: record, token: record]`);
+    expect(script).to.contain(`if ($word != "-") and ($word | str starts-with "-") {`);
     expect(script).to.contain(`let aliases = ["-a" "--add"]`);
     expect(script).to.contain(`let options = ["-a" "--add" "--other"]`);
     expect(script).to.contain(`"completion" "suggest" "--" "install:--add" $prefix ...$previous`);

@@ -170,7 +170,7 @@ Register-ArgumentCompleter -Native -CommandName @NAME@ -ScriptBlock {
                 $ended = $true
                 continue
             }
-            if ($w.StartsWith('-')) {
+            if ($w.Length -gt 1 -and $w.StartsWith('-')) {
                 if ($versionNames -contains $w) { return & $nothing }
                 if ($w -cmatch '^(-[^=]*)=(.*)$') {
                     $optionNames += ,$Matches[1]
