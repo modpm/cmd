@@ -447,10 +447,10 @@ public @safe class Command {
     /**
      * Gets the usage string for this command.
      *
+     * Precondition: The command chain must be non-empty and its first command must be a `Program`.
+     *
      * Params:
      *   colors = Whether to use colors in the usage string.
-     * Throws:
-     *   AssertError if command chain is null or empty, or if first command is not a Program.
      */
     public string usage(bool colors = false)() const
     in (chain !is null, "Command chain is not initialised")
