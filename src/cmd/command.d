@@ -11,7 +11,7 @@ import std.range : repeat;
 import std.stdio;
 import std.string;
 import std.typecons : rebindable, Rebindable;
-import std.utf : byUTF, UseReplacementDchar;
+import std.utf : byCodeUnit, byUTF, UseReplacementDchar;
 
 import cmd.ansi;
 import cmd.argument;
@@ -161,6 +161,33 @@ public @safe class Command {
         if (program.versionOption() !is null)
             all ~= program.versionOption();
         return all.filter!(f => f.longName !is null).map!(f => "--" ~ f.longName).array();
+    }
+
+    private static struct OptionToken {
+        public string name;
+        public ptrdiff_t equalsIndex;
+
+        public this(string arg) pure nothrow @nogc {
+            equalsIndex = arg.indexOf('=');
+            name = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
+        }
+
+        public bool isCombined() const pure nothrow @nogc {
+            return name.length > 2 && name[0] == '-' && name[1] != '-';
+        }
+
+        public auto shortNames() const pure nothrow {
+            return name[1..$].byCodeUnit.map!(c => "-" ~ c);
+        }
+    }
+
+    private noreturn unknownOption(string name, const(Program) program, string commandPath = null, bool suggest = true) const {
+        string message = "unknown option '" ~ name ~ "'";
+        if (commandPath !is null)
+            message ~= " for command '" ~ commandPath ~ "'";
+        if (suggest && name.startsWith("--"))
+            message ~= didYouMean(name, longNames(program));
+        program.error(message, 2);
     }
 
     private const(Option) findOption(string query) const pure nothrow @nogc {
@@ -559,14 +586,14 @@ public @safe class Command {
                     if (program.helpOption() !is null && program.helpOption().matches(arg))
                         continue;
 
-                    const equalsIndex = arg.indexOf('=');
-                    const optName = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
+                    const token = OptionToken(arg);
+                    const optName = token.name;
+                    const equalsIndex = token.equalsIndex;
 
-                    if (optName.length > 2 && optName[0] == '-' && optName[1] != '-') {
-                        foreach (c; optName[1..$]) {
-                            const shortArg = "-" ~ c;
+                    if (token.isCombined()) {
+                        foreach (shortArg; token.shortNames()) {
                             if (findFlag(shortArg) is null && findOption(shortArg) is null)
-                                program.error("unknown option '" ~ shortArg ~ "' for command '" ~ commandPath ~ "'", 2);
+                                unknownOption(shortArg, program, commandPath, false);
                         }
                         continue;
                     }
@@ -580,11 +607,7 @@ public @safe class Command {
                         continue;
                     }
 
-                    program.error(
-                        "unknown option '" ~ optName ~ "' for command '" ~ commandPath ~ "'"
-                        ~ (optName.startsWith("--") ? didYouMean(optName, longNames(program)) : ""),
-                        2
-                    );
+                    unknownOption(optName, program, commandPath);
                 }
 
                 error(
@@ -646,12 +669,12 @@ public @safe class Command {
             if (program.helpOption() !is null && program.helpOption().matches(arg))
                 trustedExit(printHelp());
 
-            const auto equalsIndex = arg.indexOf('=');
-            const string optName = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
+            const token = OptionToken(arg);
+            const optName = token.name;
+            const equalsIndex = token.equalsIndex;
 
-            if (optName.length > 2 && optName[0] == '-' && optName[1] != '-') {
-                foreach (c; optName[1..$]) {
-                    const shortArg = "-" ~ c;
+            if (token.isCombined()) {
+                foreach (shortArg; token.shortNames()) {
                     const(Flag) f = findFlag(shortArg);
 
                     if (f !is null) {
@@ -664,7 +687,7 @@ public @safe class Command {
                     if (opt !is null)
                         error("missing value for option '" ~ shortArg ~ "'", 2);
 
-                    program.error("unknown option '" ~ shortArg ~ "'", 2);
+                    unknownOption(shortArg, program, suggest: false);
                 }
 
                 if (equalsIndex >= 0)
@@ -686,11 +709,7 @@ public @safe class Command {
             const(Option) option = findOption(optName);
 
             if (option is null)
-                program.error(
-                    "unknown option '" ~ optName ~ "'"
-                    ~ (optName.startsWith("--") ? didYouMean(optName, longNames(program)) : ""),
-                    2
-                );
+                unknownOption(optName, program);
 
             string value;
 

@@ -395,6 +395,24 @@ unittest {
 }
 
 unittest {
+    auto x = new TestCommand("x").option("--target", "Flag").argument("<value>", "Argument");
+    auto sub = new TestCommand("sub").option("--target <value>", "Option");
+    Program program = new TestProgram("app").command(x).command(sub);
+
+    auto viaFlag = parseOk(program, "--target", "x", "sub");
+    expect(viaFlag.command is x).to.equal(true);
+    expect(viaFlag.hasFlag("target")).to.equal(true);
+    expect(viaFlag.argument("value")).to.equal("sub");
+
+    auto viaOption = parseOk(program, "--target=x", "sub");
+    expect(viaOption.command is sub).to.equal(true);
+    expect(viaOption.option("target")).to.equal("x");
+
+    assertFails(program, "unknown option '--target' for command 'app'", "--target", "/path/file.txt", "sub");
+    assertFails(program, "unknown option '--target' for command 'app'", "--target=x", "su");
+}
+
+unittest {
     auto sub = new TestCommand("sub").argument("<x>", "d");
     Program program = new TestProgram("app").command(sub);
     assertFails(program, "unknown command 'nope'", "nope");
