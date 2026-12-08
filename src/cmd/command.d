@@ -2,7 +2,7 @@ module cmd.command;
 
 import core.stdc.stdlib;
 import std.algorithm.comparison : max;
-import std.algorithm.iteration : filter, map;
+import std.algorithm.iteration : map;
 import std.algorithm.searching : any, canFind, countUntil;
 import std.algorithm.sorting : sort;
 import std.array;
@@ -160,7 +160,14 @@ public @safe class Command {
             all ~= program.helpOption();
         if (program.versionOption() !is null)
             all ~= program.versionOption();
-        return all.filter!(f => f.longName !is null).map!(f => "--" ~ f.longName).array();
+        string[] names;
+        foreach (flag; all) {
+            if (flag.longName !is null)
+                names ~= "--" ~ flag.longName;
+            if (flag.negatable)
+                names ~= "--" ~ flag.negativeName();
+        }
+        return names;
     }
 
     private static struct OptionToken {
@@ -315,13 +322,15 @@ public @safe class Command {
     }
 
     /**
-     * Adds a flag.
+     * Adds a flag. For a negatable flag, the negative name must also be free of collisions.
      */
     public Self add(this Self)(Flag flag) pure nothrow
     in (findConflictingOption(flag.shortName) is null,
         "Option '" ~ findConflictingOption(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
     in (findConflictingOption(flag.longName) is null,
-        "Option '" ~ findConflictingOption(flag.longName).prefixedName(flag.longName) ~ "' already exists") {
+        "Option '" ~ findConflictingOption(flag.longName).prefixedName(flag.longName) ~ "' already exists")
+    in (findConflictingOption(flag.negativeName()) is null,
+        "Option '" ~ findConflictingOption(flag.negativeName()).prefixedName(flag.negativeName()) ~ "' already exists") {
         flags ~= flag;
         return cast(Self) this;
     }
@@ -348,7 +357,7 @@ public @safe class Command {
     }
 
     /**
-     * Adds an option or flag from formatted string.
+     * Adds an option or flag from formatted string. Use `--[no-]name` for a negatable flag.
      *
      * Params:
      *   format = Formatted string defining option or flag.
@@ -356,7 +365,21 @@ public @safe class Command {
      *   defaultValue = Default value for option, or `null`.
      */
     public Self option(this Self)(string format, string description, string defaultValue = null) pure nothrow {
-        if (format.canFind("<") || format.canFind("["))
+        bool parameter = format.canFind("<");
+        const bracket = format.indexOf('[');
+        if (!parameter && bracket >= 0) {
+            const before = format[0 .. bracket];
+            size_t start;
+            foreach_reverse (i; 0 .. before.length) {
+                if (before[i] == ',') {
+                    start = i + 1;
+                    break;
+                }
+            }
+            const negation = before[start .. $].strip() == "--" && format[bracket .. $].startsWith("[no-]");
+            parameter = !negation || format[bracket + "[no-]".length .. $].canFind("[");
+        }
+        if (parameter)
             return cast(Self) this.add(Option.fromString(format, description, defaultValue));
         else
             return cast(Self) this.add(Flag.fromString(format, description));
@@ -660,7 +683,7 @@ public @safe class Command {
                 if (auto o = cast(const Option) opt.get)
                     s.add(o.formattedName!true(padded: true), opt.description);
                 else
-                    s.add(opt.formattedName(padded: true), opt.description);
+                    s.add(opt.get.formattedName!true(padded: true), opt.description);
             }
         }
 
@@ -752,8 +775,20 @@ public @safe class Command {
         string[][const(Option)] parsedOptions = new string[][Option];
         string[] variadic = [];
         uint[const(Flag)] parsedFlags = new uint[Flag];
+        uint[const(Flag)] negatedFlags;
 
         bool endOfOptions = false;
+
+        void recordFlag(const Flag flag, string name) {
+            const negative = name.startsWith("--") && flag.hasNegativeName(name[2 .. $]);
+            if (negative ? (flag in parsedFlags) !is null : (flag in negatedFlags) !is null)
+                error("options '--" ~ flag.longName ~ "' and '--" ~ flag.negativeName() ~ "' are mutually exclusive", 2);
+
+            if (negative)
+                negatedFlags[flag] = negatedFlags.get(flag, 0) + 1;
+            else
+                parsedFlags[flag] = parsedFlags.get(flag, 0) + 1;
+        }
 
         void validate(string target, string value, const(ValueType) type) {
             if (!type.accepts(value))
@@ -804,7 +839,7 @@ public @safe class Command {
                     const(Flag) f = findFlag(shortArg);
 
                     if (f !is null) {
-                        parsedFlags[f] = parsedFlags.get(f, 0) + 1;
+                        recordFlag(f, shortArg);
                         continue;
                     }
 
@@ -828,7 +863,7 @@ public @safe class Command {
                 if (equalsIndex >= 0)
                     error("unexpected '=' for option '" ~ optName ~ "'", 2);
 
-                parsedFlags[flag] = parsedFlags.get(flag, 0) + 1;
+                recordFlag(flag, optName);
                 continue;
             }
 
@@ -859,6 +894,8 @@ public @safe class Command {
 
         foreach (flag, count; parsedFlags)
             parsedArgs.setFlag(flag, count);
+        foreach (flag, count; negatedFlags)
+            parsedArgs.setFlag(flag, count, true);
 
         foreach (opt, value; parsedOptions)
             parsedArgs.setOption(opt, value);

@@ -25,6 +25,8 @@ package(cmd) final class PwshCompletion {
                 result ~= "-" ~ flag.shortName;
             if (flag.longName !is null)
                 result ~= "--" ~ flag.longName;
+            if (flag.negatable)
+                result ~= "--" ~ flag.negativeName();
             return result;
         }
 

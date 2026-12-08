@@ -170,8 +170,13 @@ package(cmd) final class NuCompletion {
                 if (key in seen)
                     return;
                 seen[key] = true;
-                params ~= "        " ~ flagSpec(flag) ~ (valueType is null ? "" : ": " ~ valueType)
-                    ~ (flag.description.empty() ? "" : " # " ~ line(flag.description));
+                const description = flag.description.empty() ? "" : " # " ~ line(flag.description);
+                params ~= "        " ~ flagSpec(flag) ~ (valueType is null ? "" : ": " ~ valueType) ~ description;
+                if (flag.negatable) {
+                    const negativeName = flag.negativeName();
+                    seen[negativeName] = true;
+                    params ~= "        --" ~ negativeName ~ description;
+                }
             }
 
             const relative = path[program.name().length..$].strip();

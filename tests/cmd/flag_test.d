@@ -159,3 +159,53 @@ unittest {
     expect(counts.length).to.equal(1);
     expect(counts[a]).to.equal(5);
 }
+
+@("Construct and format negatable flags")
+unittest {
+    foreach (format; ["-a, --[no-]adopt", "--[no-]adopt, -a"]) {
+        auto flag = Flag.fromString(format, "Adopt");
+        expect(flag.negatable).to.equal(true);
+        expect(flag.shortName).to.equal("a");
+        expect(flag.longName).to.equal("adopt");
+        expect(flag.formattedName()).to.equal("-a, --[no-]adopt");
+    }
+    auto flag = new Flag(null, "adopt", "Adopt", true);
+    expect(flag.formattedName()).to.equal("--[no-]adopt");
+    expect(flag.formattedName(true)).to.equal("    --[no-]adopt");
+    expect(new Flag(null, "adopt", "Adopt").negatable).to.equal(false);
+}
+
+@("Match both negatable flag forms without conflating prefixes")
+unittest {
+    auto flag = Flag.fromString("-a, --[no-]adopt", "Adopt");
+    foreach (name; ["a", "-a", "adopt", "--adopt", "no-adopt", "--no-adopt"])
+        expect(flag.matches(name)).to.equal(true);
+    foreach (name; ["--a", "-adopt", "-no-adopt", "--[no-]adopt", "--no-", "--"])
+        expect(flag.matches(name)).to.equal(false);
+    expect(Flag.fromString("--adopt", "Adopt").matches("--no-adopt")).to.equal(false);
+}
+
+@("Reject negatable flags without long names")
+unittest {
+    expect({ new Flag("a", null, "Adopt", true); }).to.throwException!AssertError;
+    expect({ Flag.fromString("--[no-]", "Adopt"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("-a, --[no-]", "Adopt"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("-a, --[no-]adopt, --other", "Adopt"); }).to.throwException!AssertError;
+}
+
+@("Distinguish ordinary and negatable flags in equality and hashing")
+unittest {
+    auto flag = Flag.fromString("--[no-]adopt", "Adopt");
+    auto other = new Flag(null, "adopt", "Other", true);
+    auto ordinary = new Flag(null, "adopt", "Adopt");
+    auto literal = new Flag(null, "[no-]adopt", "Literal");
+    expect(flag).to.equal(other);
+    expect(flag.toHash()).to.equal(other.toHash());
+    expect(flag).to.not.equal(ordinary);
+    expect(flag).to.not.equal(literal);
+    uint[Flag] counts;
+    counts[flag] = 1;
+    counts[literal] = 2;
+    expect(counts.length).to.equal(2);
+    expect(counts[other]).to.equal(1);
+}

@@ -875,3 +875,70 @@ unittest {
     environment["CMD_TEST_TOKEN"] = "secret";
     expect(parseOk(program).option("token")).to.equal("secret");
 }
+
+@("Count positive and negative forms of negatable flags independently")
+unittest {
+    Program program = new TestProgram("app").option("-a, --[no-]adopt", "Adopt");
+    auto flag = program.flags[0];
+    auto absent = parseOk(program);
+    expect(absent.flag("adopt")).to.equal(0);
+    expect(absent.flag("no-adopt")).to.equal(0);
+
+    auto positive = parseOk(program, "-aa", "--adopt");
+    foreach (name; ["a", "-a", "adopt", "--adopt"])
+        expect(positive.flag(name)).to.equal(3);
+    expect(positive.flag(flag)).to.equal(3);
+    expect(positive.hasFlag(flag)).to.equal(true);
+    expect(positive.hasFlag("no-adopt")).to.equal(false);
+
+    auto negative = parseOk(program, "--no-adopt", "--no-adopt");
+    expect(negative.flag("no-adopt")).to.equal(2);
+    expect(negative.flag("--no-adopt")).to.equal(2);
+    expect(negative.hasFlag("--no-adopt")).to.equal(true);
+    expect(negative.flag("adopt")).to.equal(0);
+    expect(negative.flag("-a")).to.equal(0);
+    expect(negative.flag("-no-adopt")).to.equal(0);
+    expect(negative.flag(flag)).to.equal(0);
+    expect(negative.hasFlag(flag)).to.equal(false);
+}
+
+@("Reject opposing forms of the same negatable flag in either order")
+unittest {
+    Program program = new TestProgram("app")
+        .option("-a, --[no-]adopt", "Adopt")
+        .option("-q, --quiet", "Quiet");
+    const message = "options '--adopt' and '--no-adopt' are mutually exclusive";
+    foreach (positive; ["--adopt", "-a", "-aq", "-qa", "-aa"]) {
+        assertFails(program, message, positive, "--no-adopt");
+        assertFails(program, message, "--no-adopt", positive);
+    }
+}
+
+@("Keep distinct negatable flags independent and reject values for either form")
+unittest {
+    Program program = new TestProgram("app")
+        .option("--[no-]adopt", "Adopt")
+        .option("--[no-]colour", "Colour")
+        .option("--no-other", "Ordinary flag");
+    auto parsed = parseOk(program, "--adopt", "--no-colour", "--no-other");
+    expect(parsed.flag("adopt")).to.equal(1);
+    expect(parsed.flag("no-colour")).to.equal(1);
+    expect(parsed.flag("no-other")).to.equal(1);
+    assertFails(program, "unexpected '=' for option '--adopt'", "--adopt=true");
+    assertFails(program, "unexpected '=' for option '--no-adopt'", "--no-adopt=false");
+    assertFails(program, "unknown option '--no-adot', did you mean '--no-adopt'?", "--no-adot");
+}
+
+@("Resolve negatable flags before and after the selected subcommand")
+unittest {
+    Program program = new TestProgram("app").command(new TestCommand("sub")
+        .option("-a, --[no-]adopt", "Adopt")
+        .argument("[rest...]", "Rest"));
+    expect(parseOk(program, "--no-adopt", "sub").flag("no-adopt")).to.equal(1);
+    expect(parseOk(program, "sub", "-a").flag("adopt")).to.equal(1);
+    assertFails(program, "options '--adopt' and '--no-adopt' are mutually exclusive", "--no-adopt", "sub", "-a");
+    auto parsed = parseOk(program, "sub", "--adopt", "--", "--no-adopt");
+    expect(parsed.flag("adopt")).to.equal(1);
+    expect(parsed.flag("no-adopt")).to.equal(0);
+    expect(parsed.argumentList("rest")).to.equal(["--no-adopt"]);
+}

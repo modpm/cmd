@@ -532,3 +532,35 @@ unittest {
     expect(output).to.not.contain("\x1B[90m");
     expect(output).to.contain("\x1B[1mUsage:\x1B[0m");
 }
+
+@("Align negatable and ordinary flags in help")
+unittest {
+    auto program = new TestProgram("app")
+        .option("-a, --[no-]adopt", "Adopt existing resources")
+        .option("--[no-]color", "Enable coloured output")
+        .helpOption("-h, --help", "Show help")
+        .option("-v, --verbose", "Increase verbosity");
+    const marker = "[".brightBlack() ~ "no-".dim() ~ "]".brightBlack();
+    const expected = [
+        "Usage:".bold(),
+        "  app " ~ "[".brightBlack() ~ "options".dim() ~ "]".brightBlack(),
+        "",
+        "Options:".bold(),
+        "  -a, --" ~ marker ~ "adopt" ~ sp(2) ~ "Adopt existing resources",
+        "      --" ~ marker ~ "color" ~ sp(2) ~ "Enable coloured output",
+        "  -h, --help" ~ sp(8) ~ "Show help",
+        "  -v, --verbose" ~ sp(5) ~ "Increase verbosity",
+    ].join("\n") ~ "\n";
+    expect(helpOf(program)).to.equal(expected);
+}
+
+@("Use dim negation markers when NO_COLOR is set")
+unittest {
+    auto program = new TestProgram("app").option("--[no-]color", "Enable coloured output");
+    environment["NO_COLOR"] = "1";
+    scope (exit)
+        environment.remove("NO_COLOR");
+    const output = helpOf(program);
+    expect(output).to.not.contain("\x1B[90m");
+    expect(output).to.contain("--" ~ "[".dim() ~ "no-".dim() ~ "]".dim() ~ "color");
+}
