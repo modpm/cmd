@@ -1,6 +1,7 @@
 module cmd.command_test;
 
 import core.exception : AssertError;
+import std.exception : collectException;
 
 import fluent.asserts;
 
@@ -259,12 +260,16 @@ unittest {
 
 unittest {
     auto command = new Command("c").option("-x", "d");
-    expect({ command.option("--x <n>", "d"); }).to.throwException!AssertError;
+    auto failure = collectException!AssertError(command.option("--x <n>", "d"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '-x' already exists");
 }
 
 unittest {
     auto command = new Command("c").option("--x <n>", "d");
-    expect({ command.option("-x", "d"); }).to.throwException!AssertError;
+    auto failure = collectException!AssertError(command.option("-x", "d"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
 unittest {

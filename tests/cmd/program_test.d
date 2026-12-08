@@ -1,6 +1,7 @@
 module cmd.program_test;
 
 import core.exception : AssertError;
+import std.exception : collectException;
 
 import fluent.asserts;
 
@@ -56,6 +57,31 @@ unittest {
 unittest {
     auto program = new Program("app").versionString("1").option("--version <value>", "d");
     expect({ program.versionOption("--version", "d"); }).to.throwException!AssertError;
+}
+
+unittest {
+    auto child = new Command("sub").option("--x <n>", "d");
+    auto program = new Program("app").command(child);
+    auto failure = collectException!AssertError(program.helpOption("-x", "d"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--x' already exists");
+}
+
+unittest {
+    auto child = new Command("sub").option("-x", "d");
+    auto program = new Program("app").versionString("1").command(child);
+    auto failure = collectException!AssertError(program.versionOption("--x", "d"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '-x' already exists");
+}
+
+unittest {
+    auto program = new Program("app").helpOption("--x", "d");
+    auto child = new Command("sub");
+    program.add(child);
+    auto failure = collectException!AssertError(child.option("-x <n>", "d"));
+    expect(failure !is null).to.equal(true);
+    expect(failure.msg).to.equal("Option '--x' already exists");
 }
 
 unittest {

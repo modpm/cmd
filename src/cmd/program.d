@@ -42,8 +42,10 @@ public @safe class Program : Command {
     public Self versionOption(this Self)(Flag flag) pure nothrow
     in (version_ !is null, "Version is not set")
     in (versionOption_ is null, "Version option already set")
-    in (!hasOptionNameInSubtree(flag.shortName), "Option '-" ~ flag.shortName ~ "' already exists")
-    in (!hasOptionNameInSubtree(flag.longName), "Option '--" ~ flag.longName ~ "' already exists") {
+    in (findDeclaredOptionInSubtree(flag.shortName) is null,
+        "Option '" ~ findDeclaredOptionInSubtree(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
+    in (findDeclaredOptionInSubtree(flag.longName) is null,
+        "Option '" ~ findDeclaredOptionInSubtree(flag.longName).prefixedName(flag.longName) ~ "' already exists") {
         this.add(flag);
         versionOption_ = flag;
         return cast(Self) this;
@@ -73,8 +75,10 @@ public @safe class Program : Command {
     /** Sets the help flag for the program and enables getting command help with it. */
     public Self helpOption(this Self)(Flag flag) pure nothrow
     in (helpOption_ is null, "Help option already set")
-    in (!hasOptionNameInSubtree(flag.shortName), "Option '-" ~ flag.shortName ~ "' already exists")
-    in (!hasOptionNameInSubtree(flag.longName), "Option '--" ~ flag.longName ~ "' already exists") {
+    in (findDeclaredOptionInSubtree(flag.shortName) is null,
+        "Option '" ~ findDeclaredOptionInSubtree(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
+    in (findDeclaredOptionInSubtree(flag.longName) is null,
+        "Option '" ~ findDeclaredOptionInSubtree(flag.longName).prefixedName(flag.longName) ~ "' already exists") {
         this.add(flag);
         helpOption_ = flag;
         return cast(Self) this;

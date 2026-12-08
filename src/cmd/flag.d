@@ -96,6 +96,12 @@ public @safe class Flag {
         return name.length != 0 && (name == shortName || name == longName);
     }
 
+    /** Returns the declared spelling corresponding to a raw name. */
+    package string prefixedName(string name) const pure nothrow
+    in (hasName(name)) {
+        return name == shortName ? "-" ~ name : "--" ~ name;
+    }
+
     /**
      * Checks whether the given query matches this flag.
      *

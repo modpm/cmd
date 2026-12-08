@@ -220,38 +220,40 @@ public @safe class Command {
         return false;
     }
 
-    private bool hasOptionName(string name) const pure nothrow @nogc {
+    private const(Flag) findDeclaredOption(string name) const pure nothrow @nogc {
         foreach (flag; flags)
             if (flag.hasName(name))
-                return true;
+                return flag;
         foreach (option; options)
             if (option.hasName(name))
-                return true;
-        return false;
+                return option;
+        return null;
     }
 
-    package bool hasOptionNameInSubtree(string name) const pure nothrow @nogc {
-        if (hasOptionName(name))
-            return true;
+    package const(Flag) findDeclaredOptionInSubtree(string name) const pure nothrow @nogc {
+        if (auto option = findDeclaredOption(name))
+            return option;
         foreach (cmd; subcommands)
-            if (cmd.hasOptionNameInSubtree(name))
-                return true;
-        return false;
+            if (auto option = cmd.findDeclaredOptionInSubtree(name))
+                return option;
+        return null;
     }
 
     private const(Program) rootProgram() const pure nothrow @nogc {
         return chain.empty() ? null : cast(const Program) chain[0];
     }
 
-    private bool isOptionNameTaken(string name) const pure nothrow @nogc {
-        if (hasOptionName(name))
-            return true;
+    private const(Flag) findConflictingOption(string name) const pure nothrow @nogc {
+        if (auto option = findDeclaredOption(name))
+            return option;
         auto program = rootProgram();
         if (program is null)
-            return false;
+            return null;
         auto help = program.helpOption();
+        if (help !is null && help.hasName(name))
+            return help;
         auto versionFlag = program.versionOption();
-        return (help !is null && help.hasName(name)) || (versionFlag !is null && versionFlag.hasName(name));
+        return versionFlag !is null && versionFlag.hasName(name) ? versionFlag : null;
     }
 
     private bool conflictsWithGlobalOptions(const(Command) cmd) const pure nothrow @nogc {
@@ -260,8 +262,8 @@ public @safe class Command {
             return false;
         const(Flag)[2] globalFlags = [program.helpOption(), program.versionOption()];
         foreach (flag; globalFlags)
-            if (flag !is null && (cmd.hasOptionNameInSubtree(flag.shortName)
-                || cmd.hasOptionNameInSubtree(flag.longName)))
+            if (flag !is null && (cmd.findDeclaredOptionInSubtree(flag.shortName) !is null
+                || cmd.findDeclaredOptionInSubtree(flag.longName) !is null))
                 return true;
         return false;
     }
@@ -295,8 +297,10 @@ public @safe class Command {
      * Adds an option.
      */
     public Self add(this Self)(Option option) pure nothrow
-    in (!isOptionNameTaken(option.shortName), "Option '-" ~ option.shortName ~ "' already exists")
-    in (!isOptionNameTaken(option.longName), "Option '--" ~ option.longName ~ "' already exists") {
+    in (findConflictingOption(option.shortName) is null,
+        "Option '" ~ findConflictingOption(option.shortName).prefixedName(option.shortName) ~ "' already exists")
+    in (findConflictingOption(option.longName) is null,
+        "Option '" ~ findConflictingOption(option.longName).prefixedName(option.longName) ~ "' already exists") {
         options ~= option;
         return cast(Self) this;
     }
@@ -310,8 +314,10 @@ public @safe class Command {
      * Adds a flag.
      */
     public Self add(this Self)(Flag flag) pure nothrow
-    in (!isOptionNameTaken(flag.shortName), "Option '-" ~ flag.shortName ~ "' already exists")
-    in (!isOptionNameTaken(flag.longName), "Option '--" ~ flag.longName ~ "' already exists") {
+    in (findConflictingOption(flag.shortName) is null,
+        "Option '" ~ findConflictingOption(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
+    in (findConflictingOption(flag.longName) is null,
+        "Option '" ~ findConflictingOption(flag.longName).prefixedName(flag.longName) ~ "' already exists") {
         flags ~= flag;
         return cast(Self) this;
     }
