@@ -8,6 +8,7 @@ import fluent.asserts;
 
 import cmd.ansi;
 import cmd.command;
+import cmd.commands.completion;
 import cmd.commands.help;
 import cmd.program;
 import cmd.test_support;
@@ -357,6 +358,68 @@ unittest {
     auto help = new TestHelpCommand();
     program.command(help);
     expect(help.usage()).to.equal("app help [command...]");
+}
+
+@("Complete top-level command names through the help command")
+unittest {
+    auto help = new HelpCommand();
+    auto program = new TestProgram("app")
+        .command(help)
+        .command(new TestCommand("build"))
+        .command(new TestCommand("remote"));
+    auto argument = help.arguments[0];
+    expect(argument.hasVariadicCompleter()).to.equal(true);
+    expect(argument.complete("")).to.equal(["help", "build", "remote"]);
+    expect(argument.complete("re")).to.equal(["remote"]);
+    expect(argument.complete("unknown").length).to.equal(0);
+}
+
+@("Complete immediate children of the entered help command path")
+unittest {
+    auto help = new HelpCommand();
+    auto program = new TestProgram("app")
+        .command(help)
+        .command(new TestCommand("remote")
+            .command(new TestCommand("add")
+                .command(new TestCommand("ssh"))
+                .command(new TestCommand("https")))
+            .command(new TestCommand("remove")))
+        .command(new TestCommand("build"));
+    auto argument = help.arguments[0];
+    expect(argument.complete("", ["remote"])).to.equal(["add", "remove"]);
+    expect(argument.complete("a", ["remote"])).to.equal(["add"]);
+    expect(argument.complete("", ["remote", "add"])).to.equal(["ssh", "https"]);
+    expect(argument.complete("h", ["remote", "add"])).to.equal(["https"]);
+    expect(argument.complete("", ["build"]).length).to.equal(0);
+    expect(argument.complete("", ["missing"]).length).to.equal(0);
+    expect(argument.complete("", ["remote", "missing"]).length).to.equal(0);
+    expect(argument.complete("", ["add"]).length).to.equal(0);
+}
+
+@("Complete no help command names without an attached program")
+unittest {
+    auto help = new HelpCommand();
+    expect(help.arguments[0].complete("").length).to.equal(0);
+    auto group = new TestCommand("group").command(help);
+    expect(help.arguments[0].complete("").length).to.equal(0);
+}
+
+@("Complete nested help command paths through completion suggest")
+unittest {
+    auto program = new TestProgram("app")
+        .command(new HelpCommand())
+        .command(new CompletionCommand())
+        .command(new TestCommand("remote")
+            .command(new TestCommand("add"))
+            .command(new TestCommand("remove")));
+    expect(captureStdout({ runArgs(program, "completion", "suggest", "--", "help:0", "re"); }))
+        .to.equal("remote\n");
+    expect(captureStdout({ runArgs(program, "completion", "suggest", "--", "help:0", "", "remote"); }))
+        .to.equal("add\nremove\n");
+    expect(captureStdout({ runArgs(program, "completion", "suggest", "--", "help:0", "a", "remote"); }))
+        .to.equal("add\n");
+    expect(captureStdout({ runArgs(program, "completion", "suggest", "--", "help:0", "", "missing"); }))
+        .to.equal("");
 }
 
 @("Print program help through the help command")
