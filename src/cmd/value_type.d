@@ -1,14 +1,16 @@
 module cmd.value_type;
 
-import std.algorithm;
-import std.array;
+import std.algorithm.iteration : map;
+import std.algorithm.searching : all, canFind;
+import std.array : empty, join;
 import std.ascii : isDigit;
-import std.string;
+import std.string : split, startsWith;
+import std.utf : byCodeUnit;
 
 import cmd.ansi;
 
 /** Type of the value accepted by an option or an argument. */
-public struct ValueType {
+public immutable @safe struct ValueType {
     /** Kind of the value. */
     public enum Kind {
         /** Any string. */
@@ -24,7 +26,7 @@ public struct ValueType {
         integer,
 
         /** One of a fixed set of strings. */
-        choice
+        choice,
     }
 
     /** Kind of the value. */
@@ -40,11 +42,8 @@ public struct ValueType {
      *
      * Params:
      *   name = Name of the type.
-     *
-     * Throws:
-     *   AssertError if the name is not a known type and not a list of at least two non-empty choices.
      */
-    public static ValueType fromString(string name) @safe {
+    public static ValueType fromString(string name) pure nothrow {
         switch (name) {
             case "string": return ValueType(Kind.text);
             case "file": return ValueType(Kind.file);
@@ -53,7 +52,7 @@ public struct ValueType {
             default: break;
         }
 
-        auto choices = name.split("|");
+        immutable choices = name.split("|");
         assert(choices.length > 1 && choices.all!(c => !c.empty()), "Unknown value type '" ~ name ~ "'");
         return ValueType(Kind.choice, choices);
     }
@@ -66,7 +65,7 @@ public struct ValueType {
      * Params:
      *   value = Value to check.
      */
-    public bool accepts(string value) const @safe {
+    public bool accepts(string value) const pure nothrow @nogc {
         final switch (kind) {
             case Kind.text:
             case Kind.file:
@@ -76,14 +75,14 @@ public struct ValueType {
                 if (value == "0")
                     return true;
                 const digits = value.startsWith('-') ? value[1..$] : value;
-                return !digits.empty() && digits[0] != '0' && digits.all!(isDigit);
+                return !digits.empty() && digits[0] != '0' && digits.byCodeUnit.all!(isDigit);
             case Kind.choice:
                 return choices.canFind(value);
         }
     }
 
     /** Returns a description of the accepted values, e.g., `an integer` or `one of: json, yaml`. */
-    public string expected() const @safe {
+    public string expected() const pure nothrow {
         if (kind == Kind.integer)
             return "an integer";
         return "one of: " ~ choices.join(", ");
@@ -96,9 +95,12 @@ public struct ValueType {
      *   name = Name to return if this is not a `choice` type.
      *   colors = Whether to dim the text and colour the `|` separators like other syntax symbols.
      */
-    public string label(string name, bool colors = false) const nothrow @safe {
+    public string label(bool colors = false)(string name) const nothrow {
         if (kind != Kind.choice)
             return colors ? name.dim() : name;
-        return colors ? choices.map!(c => c.dim()).join("|".brightBlack()) : choices.join("|");
+        static if (colors)
+            return choices.map!(c => c.dim()).join("|".brightBlack());
+        else
+            return choices.join("|");
     }
 }

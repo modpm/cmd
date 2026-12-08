@@ -1,4 +1,4 @@
-module cmd.zsh_completion;
+module cmd.completions.zsh;
 
 import std.algorithm;
 import std.array;
@@ -12,15 +12,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-/** Generator of zsh completion scripts. */
-package final class ZshCompletion {
-    /**
-     * Generates a zsh completion script for the program and all its subcommands.
-     *
-     * Params:
-     *   program = Program to generate the script for.
-     */
-    package static string generate(const(Program) program) {
+package(cmd) final class ZshCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "'" ~ text.replace("'", "'\\''") ~ "'";
         }

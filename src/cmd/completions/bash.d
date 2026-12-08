@@ -1,4 +1,4 @@
-module cmd.bash_completion;
+module cmd.completions.bash;
 
 import std.algorithm;
 import std.array;
@@ -12,15 +12,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-/** Generator of bash completion scripts. */
-package final class BashCompletion {
-    /**
-     * Generates a bash completion script for the program and all its subcommands.
-     *
-     * Params:
-     *   program = Program to generate the script for.
-     */
-    package static string generate(const(Program) program) {
+package(cmd) final class BashCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "'" ~ text.replace("'", "'\\''") ~ "'";
         }

@@ -1,4 +1,4 @@
-module cmd.completion_command_test;
+module cmd.commands.completion_test;
 
 import std.algorithm : canFind;
 import std.array : join;
@@ -7,7 +7,7 @@ import std.process : environment;
 import fluent.asserts;
 
 import cmd.argument;
-import cmd.completion_command;
+import cmd.commands.completion;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;
@@ -55,6 +55,16 @@ void withShell(string value, scope void delegate() action) {
     action();
 }
 
+@("Construct a completion command in safe pure nothrow code")
+unittest {
+    static CompletionCommand createCommand(string description) @safe pure nothrow {
+        return new CompletionCommand(description);
+    }
+
+    expect(createCommand("Custom").description()).to.equal("Custom");
+}
+
+@("Set the default and custom completion descriptions")
 unittest {
     auto command = new CompletionCommand();
     expect(command.name()).to.equal("completion");
@@ -62,6 +72,7 @@ unittest {
     expect(new CompletionCommand("Custom").description()).to.equal("Custom");
 }
 
+@("Register generate and suggest subcommands")
 unittest {
     auto command = new CompletionCommand();
     expect(command.subcommands.length).to.equal(2);
@@ -69,6 +80,7 @@ unittest {
     expect(command.subcommands[1].name()).to.equal("suggest");
 }
 
+@("Define the supported shell argument for generate")
 unittest {
     auto generate = new CompletionCommand().subcommands[0];
     expect(generate.arguments.length).to.equal(1);
@@ -77,6 +89,7 @@ unittest {
     expect(shellNames().length > 0).to.equal(true);
 }
 
+@("Define the parameter and prefix arguments for suggest")
 unittest {
     auto suggest = new CompletionCommand().subcommands[1];
     expect(suggest.arguments.length).to.equal(2);
@@ -86,6 +99,7 @@ unittest {
     expect(suggest.arguments[1].required).to.equal(false);
 }
 
+@("Generate distinct scripts for all supported shells")
 unittest {
     bool[string] seen;
     foreach (shell; shellNames()) {
@@ -97,6 +111,7 @@ unittest {
     }
 }
 
+@("Detect the login shell when none is specified")
 unittest {
     foreach (shell; shellNames())
         withShell("/usr/bin/" ~ shell, {
@@ -105,6 +120,7 @@ unittest {
         });
 }
 
+@("Prefer an explicitly specified shell")
 unittest {
     const shells = shellNames();
     withShell("/usr/bin/" ~ shells[0], {
@@ -113,6 +129,7 @@ unittest {
     });
 }
 
+@("Reject missing or unsupported login shells")
 unittest {
     const message = "cannot detect the login shell, specify one of: " ~ shellNames().join(", ");
     foreach (value; [null, "", "/bin/tcsh"]) {
@@ -126,6 +143,7 @@ unittest {
     }
 }
 
+@("Resolve dynamic completion targets and aliases")
 unittest {
     expect(completionOutput("completion", "suggest", "install:--registry")).to.equal("npm\ngithub\n");
     expect(completionOutput("completion", "suggest", "install:-r")).to.equal("npm\ngithub\n");
@@ -133,6 +151,7 @@ unittest {
     expect(completionOutput("completion", "suggest", "remote rm:0")).to.equal("origin\n");
 }
 
+@("Forward prefixes to dynamic completers")
 unittest {
     expect(completionOutput("completion", "suggest", "install:--echo")).to.equal("!\n");
     expect(completionOutput("completion", "suggest", "--", "install:--echo", "hel")).to.equal("hel!\n");
@@ -140,10 +159,12 @@ unittest {
     expect(completionOutput("completion", "suggest", "--", "install:--echo", "-x")).to.equal("-x!\n");
 }
 
+@("Return no suggestions for an empty completer result")
 unittest {
     expect(completionOutput("completion", "suggest", "broken:0")).to.equal("");
 }
 
+@("Reject parameters without a matching dynamic completer")
 unittest {
     foreach (parameter; ["install:--tag", "install:-t", "install:1", "install:2", "install:name", "install:-1"]) {
         auto program = completionHost();
@@ -154,6 +175,7 @@ unittest {
     }
 }
 
+@("Reject unknown command paths in completion parameters")
 unittest {
     auto program = completionHost();
     auto failure = collectCliExit({ runArgs(program, "completion", "suggest", "nosuch:0"); });
@@ -162,6 +184,7 @@ unittest {
     expect(failure.msg).to.equal("unknown command 'nosuch' in parameter 'nosuch:0'");
 }
 
+@("Reject malformed completion parameters")
 unittest {
     auto program = completionHost();
     auto failure = collectCliExit({ runArgs(program, "completion", "suggest", "invalid"); });

@@ -1,6 +1,6 @@
 import cmd.program;
 import cmd.command;
-import cmd.help_command;
+import cmd.commands.help;
 
 void main(string[] args) {
     new Program("myapp")

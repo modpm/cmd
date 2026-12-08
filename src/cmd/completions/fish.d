@@ -1,4 +1,4 @@
-module cmd.fish_completion;
+module cmd.completions.fish;
 
 import std.algorithm;
 import std.array;
@@ -12,15 +12,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-/** Generator of fish completion scripts. */
-package final class FishCompletion {
-    /**
-     * Generates a fish completion script for the program and all its subcommands.
-     *
-     * Params:
-     *   program = Program to generate the script for.
-     */
-    package static string generate(const(Program) program) {
+package(cmd) final class FishCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "'" ~ text.replace("\\", "\\\\").replace("'", "\\'") ~ "'";
         }

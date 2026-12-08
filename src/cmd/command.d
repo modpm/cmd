@@ -1,12 +1,17 @@
 module cmd.command;
 
 import core.stdc.stdlib;
-import std.algorithm;
+import std.algorithm.comparison : max;
+import std.algorithm.iteration : filter, map;
+import std.algorithm.searching : any, canFind, countUntil;
+import std.algorithm.sorting : sort;
 import std.array;
 import std.process : environment;
 import std.range : repeat;
 import std.stdio;
 import std.string;
+import std.typecons : rebindable, Rebindable;
+import std.utf : byCodeUnit, byUTF, UseReplacementDchar;
 
 import cmd.ansi;
 import cmd.argument;
@@ -15,51 +20,108 @@ import cmd.flag;
 import cmd.option;
 import cmd.parsed_args;
 import cmd.program;
-import cmd.suggestion;
 import cmd.value_type;
 
 /** Represents a command-line command. */
-public class Command {
-    private const string nameStr;
-    private string descriptionStr;
-    package Flag[] flags;
-    package Option[] options;
-    package Argument[] arguments;
-    package Command[] subcommands;
+public @safe class Command {
+    private immutable string name_;
+    private string description_;
+    package(cmd) Flag[] flags;
+    package(cmd) Option[] options;
+    package(cmd) Argument[] arguments;
+    package(cmd) Command[] subcommands;
 
     /** Chain of commands leading to this command. */
     public Command[] chain = null;
-    private int delegate(ParsedArgs) actionDg;
+    private int delegate(ParsedArgs) @system action_;
 
     /**
      * Constructs a new command with the given name.
      *
      * Params:
      *   name = Name of the command.
-     *
-     * Throws:
-     *   AssertError if the name is empty.
      */
-    public this(string name) @safe {
-        assert(!name.empty(), "Command name must be non-empty");
-        this.nameStr = name;
-        this.actionDg = (args) => args.command.printHelp();
+    public this(string name) pure nothrow @nogc
+    in (!name.empty(), "Command name must be non-empty") {
+        name_ = name;
+        action_ = (args) => args.command.printHelp();
+    }
+
+    private static size_t levenshteinDistance(const(dchar)[] a, const(dchar)[] b) pure nothrow {
+        if (a == b)
+            return 0;
+
+        if (a.length < b.length) {
+            const tmp = a;
+            a = b;
+            b = tmp;
+        }
+
+        if (b.empty())
+            return a.length;
+
+        auto row = new size_t[b.length + 1];
+
+        foreach (j; 0 .. row.length)
+            row[j] = j;
+
+        foreach (i; 0 .. a.length) {
+            size_t diagonal = row[0];
+            row[0] = i + 1;
+
+            foreach (j; 0 .. b.length) {
+                const above = row[j + 1];
+                const deletion = above + 1;
+                const insertion = row[j] + 1;
+                const substitution = diagonal + (a[i] != b[j]);
+
+                const best = deletion < insertion
+                    ? deletion : insertion;
+
+                row[j + 1] = best < substitution
+                    ? best : substitution;
+
+                diagonal = above;
+            }
+        }
+
+        return row[$ - 1];
+    }
+
+    private static string didYouMean(string typed, const(string)[] candidates) pure {
+        if (candidates.empty())
+            return "";
+
+        const typedCodePoints = typed.byUTF!(dchar, UseReplacementDchar.no).array();
+        string closest;
+        size_t closestDistance = size_t.max;
+        foreach (candidate; candidates) {
+            const candidateCodePoints = candidate.byUTF!(dchar, UseReplacementDchar.no).array();
+            const distance = levenshteinDistance(typedCodePoints, candidateCodePoints);
+            if (distance < closestDistance) {
+                closest = candidate;
+                closestDistance = distance;
+            }
+        }
+        if (closest is null || closestDistance > max(1, typed.stripLeft("-").length / 2))
+            return "";
+        return ", did you mean '" ~ closest ~ "'?";
     }
 
     /** Gets the name of the command. */
-    public string name() const nothrow @safe {
-        return this.nameStr;
+    public string name() const pure nothrow @nogc {
+        return name_;
     }
 
     /** Sets the description of the command */
-    public Command description(string description) nothrow @safe {
-        this.descriptionStr = description;
-        return this;
+    public Self description(this Self)(string description) pure nothrow @nogc {
+        description_ = description;
+        return cast(Self) this;
     }
 
     /** Gets the description of the command */
-    public string description() const nothrow @safe {
-        return this.descriptionStr;
+    public string description() const pure nothrow @nogc {
+        return description_;
     }
 
     /**
@@ -77,19 +139,22 @@ public class Command {
      * Returns:
      *   The first `Command` matching the specified name, or `null` if no match is found.
      */
-    public const(Command) findCommand(string name, const(Command) root = null) const nothrow @safe {
+    public const(Command) findCommand(string name, const(Command) root = null) const pure nothrow @nogc {
         if (root !is null && root.name() == name) return root;
         foreach (cmd; root is null ? subcommands : root.subcommands) {
-            if (cmd.name() == name) return cmd;
-            if (root !is null) {
-                const Command found = findCommand(name, cmd);
-                if (found !is null) return found;
-            }
+            if (cmd.name() == name)
+                return cmd;
+
+            if (root is null)
+                continue;
+
+            const Command found = findCommand(name, cmd);
+            if (found !is null) return found;
         }
         return null;
     }
 
-    private string[] longNames(const(Program) program) const {
+    private string[] longNames(const(Program) program) const pure nothrow {
         const(Flag)[] all = cast(const(Flag)[]) flags ~ cast(const(Flag)[]) options;
         if (program.helpOption() !is null)
             all ~= program.helpOption();
@@ -98,28 +163,112 @@ public class Command {
         return all.filter!(f => f.longName !is null).map!(f => "--" ~ f.longName).array();
     }
 
-    private const(Option) findOption(string query) const nothrow @safe {
+    private static struct OptionToken {
+        public string name;
+        public ptrdiff_t equalsIndex;
+
+        public this(string arg) pure nothrow @nogc {
+            equalsIndex = arg.indexOf('=');
+            name = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
+        }
+
+        public bool isCombined() const pure nothrow @nogc {
+            return name.length > 2 && name[0] == '-' && name[1] != '-';
+        }
+
+        public auto shortNames() const pure nothrow {
+            return name[1..$].byCodeUnit.map!(c => "-" ~ c);
+        }
+    }
+
+    private noreturn unknownOption(string name, const(Program) program, string commandPath = null, bool suggest = true) const {
+        string message = "unknown option '" ~ name ~ "'";
+        if (commandPath !is null)
+            message ~= " for command '" ~ commandPath ~ "'";
+        if (suggest && name.startsWith("--"))
+            message ~= didYouMean(name, longNames(program));
+        program.error(message, 2);
+    }
+
+    private const(Option) findOption(string query) const pure nothrow @nogc {
         foreach (opt; options)
             if (opt.matches(query))
                 return opt;
         return null;
     }
 
-    private const(Flag) findFlag(string query) const nothrow @safe {
+    private const(Flag) findFlag(string query) const pure nothrow @nogc {
         foreach (flag; flags)
             if (flag.matches(query))
                 return flag;
         return null;
     }
 
-    private const(Argument) findArgument(string query) const nothrow @safe {
+    private const(Argument) findArgument(string query) const pure nothrow @nogc {
         foreach (arg; arguments)
             if (arg.name == query)
                 return arg;
         return null;
     }
 
-    private void link(Command[] parent) @safe {
+    private bool containsCommand(const(Command) command) const pure nothrow @nogc {
+        if (this is command)
+            return true;
+        foreach (cmd; subcommands)
+            if (cmd.containsCommand(command))
+                return true;
+        return false;
+    }
+
+    private const(Flag) findDeclaredOption(string name) const pure nothrow @nogc {
+        foreach (flag; flags)
+            if (flag.hasName(name))
+                return flag;
+        foreach (option; options)
+            if (option.hasName(name))
+                return option;
+        return null;
+    }
+
+    package const(Flag) findDeclaredOptionInSubtree(string name) const pure nothrow @nogc {
+        if (auto option = findDeclaredOption(name))
+            return option;
+        foreach (cmd; subcommands)
+            if (auto option = cmd.findDeclaredOptionInSubtree(name))
+                return option;
+        return null;
+    }
+
+    private const(Program) rootProgram() const pure nothrow @nogc {
+        return chain.empty() ? null : cast(const Program) chain[0];
+    }
+
+    private const(Flag) findConflictingOption(string name) const pure nothrow @nogc {
+        if (auto option = findDeclaredOption(name))
+            return option;
+        auto program = rootProgram();
+        if (program is null)
+            return null;
+        auto help = program.helpOption();
+        if (help !is null && help.hasName(name))
+            return help;
+        auto versionFlag = program.versionOption();
+        return versionFlag !is null && versionFlag.hasName(name) ? versionFlag : null;
+    }
+
+    private bool conflictsWithGlobalOptions(const(Command) cmd) const pure nothrow @nogc {
+        auto program = rootProgram();
+        if (program is null)
+            return false;
+        const(Flag)[2] globalFlags = [program.helpOption(), program.versionOption()];
+        foreach (flag; globalFlags)
+            if (flag !is null && (cmd.findDeclaredOptionInSubtree(flag.shortName) !is null
+                || cmd.findDeclaredOptionInSubtree(flag.longName) !is null))
+                return true;
+        return false;
+    }
+
+    private void link(Command[] parent) pure nothrow {
         chain = parent ~ this;
         foreach (cmd; subcommands)
             cmd.link(chain);
@@ -127,55 +276,71 @@ public class Command {
 
     /**
      * Adds a subcommand.
-     *
-     * Throws:
-     *   AssertError if subcommand already has a chain, if this command has arguments, or if a subcommand with the
-     *   same name already exists.
      */
-    public Command add(Command cmd) @safe {
-        assert(cmd.chain is null, "Subcommand already has a command chain");
-        assert(arguments.empty(), "Cannot add subcommands to a command that has arguments");
-        assert(findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists");
-        cmd.link(this.chain);
+    public Self add(this Self)(Command cmd) pure nothrow
+    in (cmd.chain is null, "Subcommand already has a command chain")
+    in (!cmd.containsCommand(this), "Cannot create a circular command hierarchy")
+    in (arguments.empty(), "Cannot add subcommands to a command that has arguments")
+    in (findCommand(cmd.name()) is null, "Command '" ~ cmd.name() ~ "' already exists")
+    in (!conflictsWithGlobalOptions(cmd), "Subcommand contains an option with a name already used by a global option") {
+        cmd.link(chain);
         subcommands ~= cmd;
-        return this;
+        return cast(Self) this;
     }
 
-    /**
-     * Adds a subcommand.
-     *
-     * Throws:
-     *   AssertError if subcommand already has a chain, if this command has arguments, or if a subcommand with the
-     *   same name already exists.
-     */
-    public Command command(Command cmd) @safe {
-        return add(cmd);
+    /// Ditto
+    public Self command(this Self)(Command cmd) pure nothrow {
+        return cast(Self) this.add(cmd);
     }
 
     /**
      * Adds an option.
-     *
-     * Throws:
-     *   AssertError if an option with the same short or long name already exists.
      */
-    public Command add(Option option) @safe {
-        assert(findOption(option.shortName) is null, "Option '-" ~ option.shortName ~ "' already exists");
-        assert(findOption(option.longName) is null, "Option '--" ~ option.longName ~ "' already exists");
+    public Self add(this Self)(Option option) pure nothrow
+    in (findConflictingOption(option.shortName) is null,
+        "Option '" ~ findConflictingOption(option.shortName).prefixedName(option.shortName) ~ "' already exists")
+    in (findConflictingOption(option.longName) is null,
+        "Option '" ~ findConflictingOption(option.longName).prefixedName(option.longName) ~ "' already exists") {
         options ~= option;
-        return this;
+        return cast(Self) this;
+    }
+
+    /// Ditto
+    public Self option(this Self)(Option option) pure nothrow {
+        return cast(Self) this.add(option);
     }
 
     /**
      * Adds a flag.
-     *
-     * Throws:
-     *   AssertError if a flag with the same short or long name already exists.
      */
-    public Command add(Flag flag) @safe {
-        assert(findFlag(flag.shortName) is null, "Option '-" ~ flag.shortName ~ "' already exists");
-        assert(findFlag(flag.longName) is null, "Option '--" ~ flag.longName ~ "' already exists");
+    public Self add(this Self)(Flag flag) pure nothrow
+    in (findConflictingOption(flag.shortName) is null,
+        "Option '" ~ findConflictingOption(flag.shortName).prefixedName(flag.shortName) ~ "' already exists")
+    in (findConflictingOption(flag.longName) is null,
+        "Option '" ~ findConflictingOption(flag.longName).prefixedName(flag.longName) ~ "' already exists") {
         flags ~= flag;
-        return this;
+        return cast(Self) this;
+    }
+
+    /// Ditto
+    public Self flag(this Self)(Flag flag) pure nothrow {
+        return cast(Self) this.add(flag);
+    }
+
+    /**
+     * Adds an argument.
+     */
+    public Self add(this Self)(Argument arg) pure nothrow
+    in (subcommands.empty(), "Cannot add arguments to a command that has subcommands")
+    in (findArgument(arg.name) is null, "Argument '" ~ arg.name ~ "' already exists")
+    in (arguments.empty() || !arguments[$ - 1].variadic, "Cannot add arguments after a variadic argument") {
+        arguments ~= arg;
+        return cast(Self) this;
+    }
+
+    /// Ditto
+    public Self argument(this Self)(Argument arg) pure nothrow {
+        return cast(Self) this.add(arg);
     }
 
     /**
@@ -186,12 +351,11 @@ public class Command {
      *   description = Description of the option or flag.
      *   defaultValue = Default value for option, or `null`.
      */
-    public Command option(string format, string description, string defaultValue = null) @safe {
+    public Self option(this Self)(string format, string description, string defaultValue = null) pure nothrow {
         if (format.canFind("<") || format.canFind("["))
-            add(Option.fromString(format, description, defaultValue));
+            return cast(Self) this.add(Option.fromString(format, description, defaultValue));
         else
-            add(Flag.fromString(format, description));
-        return this;
+            return cast(Self) this.add(Flag.fromString(format, description));
     }
 
     /**
@@ -202,8 +366,12 @@ public class Command {
      *   description = Description of the option.
      *   completer = Function receiving the typed prefix of the value and returning the suggestions.
      */
-    public Command option(string format, string description, string[] delegate(string prefix) completer) @safe {
-        return option(format, description, null, completer);
+    public Self option(this Self)(
+        string format,
+        string description,
+        string[] delegate(string prefix) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.option(format, description, null, completer);
     }
 
     /**
@@ -216,22 +384,13 @@ public class Command {
      *   defaultValue = Default value of the parameter, or `null`.
      *   completer = Function receiving the typed prefix of the value and returning the suggestions.
      */
-    public Command option(string format, string description, string defaultValue,
-        string[] delegate(string prefix) completer) @safe {
-        return add(Option.fromString(format, description, defaultValue).completer(completer));
-    }
-
-    /**
-     * Adds an argument.
-     *
-     * Throws:
-     *   AssertError if the command has subcommands or an argument with the same name already exists.
-     */
-    public Command add(Argument arg) @safe {
-        assert(subcommands.empty(), "Cannot add arguments to a command that has subcommands");
-        assert(findArgument(arg.name) is null, "Argument '" ~ arg.name ~ "' already exists");
-        arguments ~= arg;
-        return this;
+    public Self option(this Self)(
+        string format,
+        string description,
+        string defaultValue,
+        string[] delegate(string prefix) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.add(Option.fromString(format, description, defaultValue).completer(completer));
     }
 
     /**
@@ -241,12 +400,9 @@ public class Command {
      *   format = Formatted string defining the argument.
      *   description = Description of the argument.
      *   defaultValue = Default value of the argument, or `null`.
-     *
-     * Throws:
-     *   AssertError if the argument format is invalid or an argument with the same name already exists.
      */
-    public Command argument(string format, string description, string defaultValue = null) @safe {
-        return add(Argument.fromString(format, description, defaultValue));
+    public Self argument(this Self)(string format, string description, string defaultValue = null) pure nothrow {
+        return cast(Self) this.add(Argument.fromString(format, description, defaultValue));
     }
 
     /**
@@ -256,12 +412,13 @@ public class Command {
      *   format = Formatted string defining the argument.
      *   description = Description of the argument.
      *   completer = Function receiving the typed prefix of the value and returning the suggestions.
-     *
-     * Throws:
-     *   AssertError if the argument format is invalid or an argument with the same name already exists.
      */
-    public Command argument(string format, string description, string[] delegate(string prefix) completer) @safe {
-        return argument(format, description, null, completer);
+    public Self argument(this Self)(
+        string format,
+        string description,
+        string[] delegate(string prefix) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.argument(format, description, null, completer);
     }
 
     /**
@@ -273,13 +430,13 @@ public class Command {
      *   description = Description of the argument.
      *   defaultValue = Default value of the argument, or `null`.
      *   completer = Function receiving the typed prefix of the value and returning the suggestions.
-     *
-     * Throws:
-     *   AssertError if the argument format is invalid or an argument with the same name already exists.
      */
-    public Command argument(string format, string description, string defaultValue,
-        string[] delegate(string prefix) completer) @safe {
-        return add(Argument.fromString(format, description, defaultValue).completer(completer));
+    public Self argument(this Self)(string format,
+        string description,
+        string defaultValue,
+        string[] delegate(string prefix) @system completer,
+    ) pure nothrow {
+        return cast(Self) this.add(Argument.fromString(format, description, defaultValue).completer(completer));
     }
 
     /**
@@ -288,64 +445,77 @@ public class Command {
      * Params:
      *   action = Delegate to execute when command runs.
      */
-    public Command action(int delegate(ParsedArgs) action) nothrow @safe {
-        this.actionDg = action;
-        return this;
+    public Self action(this Self)(int delegate(ParsedArgs) @system action) pure nothrow @nogc {
+        action_ = action;
+        return cast(Self) this;
     }
 
     /**
      * Gets the usage string for this command.
      *
+     * Precondition: The command chain must be non-empty and its first command must be a `Program`.
+     *
      * Params:
      *   colors = Whether to use colors in the usage string.
-     * Throws:
-     *   AssertError if command chain is null or empty, or if first command is not a Program.
      */
-    public string usage(bool colors = false) const {
-        assert(chain !is null, "Command chain is not initialised");
-        assert(!chain.empty(), "Command chain is empty. The command should have at least itself in its chain.");
-        Program program = cast(Program) chain[0];
-        assert(program !is null, "First command in chain must be Program");
+    public string usage(bool colors = false)() const
+    in (chain !is null, "Command chain is not initialised")
+    in (!chain.empty(), "Command chain is empty. The command should have at least itself in its chain.")
+    in (cast(const Program) chain[0] !is null, "First command in chain must be Program") {
+        auto program = cast(const Program) chain[0];
 
         Appender!string sb;
         sb.put(program.name());
-        if ((chain.length > 1 || !subcommands.empty()) && (program.versionOption() || program.helpOption()))
-            sb.put(" "
-                ~ "[".brightBlack() ~ ((chain.length > 1 ? "global " : "") ~ "options").dim() ~ "]".brightBlack());
+        if ((chain.length > 1 || !subcommands.empty()) && (program.versionOption() || program.helpOption())) {
+            immutable label = chain.length > 1 ? "global options" : "options";
+            static if (colors)
+                sb.put(" " ~ "[".brightBlack() ~ label.dim() ~ "]".brightBlack());
+            else
+                sb.put(" [" ~ label ~ "]");
+        }
         if (chain.length > 1)
             sb.put(" " ~ chain[1..$].map!(c => c.name()).array.join(" "));
-        if (!subcommands.empty())
-            sb.put(" " ~ "<".brightBlack() ~ "command".dim() ~ ">".brightBlack() ~ " " ~ "...".brightBlack());
-        else {
-            if (!options.empty() || !flags.empty())
-                sb.put(" " ~ (options.any!(o => o.required)
-                    ? "<".brightBlack() ~ "options".dim() ~ ">".brightBlack()
-                    : "[".brightBlack() ~ "options".dim() ~ "]".brightBlack()
-                ));
+        if (!subcommands.empty()) {
+            static if (colors)
+                sb.put(" " ~ "<".brightBlack() ~ "command".dim() ~ ">".brightBlack() ~ " " ~ "...".brightBlack());
+            else
+                sb.put(" <command> ...");
+        } else {
+            if (!options.empty() || !flags.empty()) {
+                const required = options.any!(o => o.required);
+                static if (colors)
+                    sb.put(" " ~ (required
+                        ? "<".brightBlack() ~ "options".dim() ~ ">".brightBlack()
+                        : "[".brightBlack() ~ "options".dim() ~ "]".brightBlack()));
+                else
+                    sb.put(required ? " <options>" : " [options]");
+            }
             foreach (arg; arguments)
-                sb.put(" " ~ arg.formattedName(colors));
+                sb.put(" " ~ arg.formattedName!colors());
         }
-        return colors ? sb.data : sb.data.stripAnsi();
+        return sb.data;
     }
 
     /** Prints help for the command. */
     public int printHelp() const {
+        import std.range : chainRanges = chain;
+
         auto doc = new Document();
-        doc.add("Usage:".bold(), usage(true));
+        doc.add("Usage:".bold(), usage!true());
 
-        if (descriptionStr !is null)
-            doc.add("Description:".bold(), descriptionStr);
+        if (description_ !is null)
+            doc.add("Description:".bold(), description_);
 
-        if (subcommands !is null) {
+        if (!subcommands.empty()) {
             auto s = new Section("Commands:".bold());
             doc.add(s);
 
-            foreach (cmd; (cast(Command[]) subcommands).dup.sort!((a, b) {
+            foreach (cmd; subcommands.map!(c => rebindable(c)).array.sort!((a, b) {
                 return a.name() < b.name();
             })) s.add(cmd.name(), cmd.description());
         }
 
-        if (arguments !is null) {
+        if (!arguments.empty()) {
             auto s = new Section("Arguments:".bold());
             doc.add(s);
 
@@ -357,14 +527,20 @@ public class Command {
             auto s = new Section("Options:".bold());
             doc.add(s);
 
-            foreach (opt; (cast(Flag[]) (flags ~ cast(Flag[]) options)).sort!((a, b) {
+            auto entries = chainRanges(
+                flags.map!(f => Rebindable!(const Flag)(f)),
+                options.map!(o => Rebindable!(const Flag)(o))
+            ).array;
+
+            foreach (opt; entries.sort!((a, b) {
                 auto nameA = a.longName !is null ? a.longName : a.shortName;
                 auto nameB = b.longName !is null ? b.longName : b.shortName;
                 return nameA < nameB;
             })) {
-                if (Option o = cast(Option) opt)
-                    s.add(o.formattedName(colors: true, padded: true), opt.description);
-                else s.add(opt.formattedName(padded: true), opt.description);
+                if (auto o = cast(const Option) opt.get)
+                    s.add(o.formattedName!true(padded: true), opt.description);
+                else
+                    s.add(opt.formattedName(padded: true), opt.description);
             }
         }
 
@@ -372,29 +548,82 @@ public class Command {
         return 0;
     }
 
+    protected noreturn trustedExit(int status) const @trusted {
+        exit(status);
+    }
+
     /** Prints an error message to stderr. */
-    public void error(string description) const {
+    public void error(string description) const @trusted {
         stderr.writeln("error: " ~ description);
     }
 
     /** Prints an error message to stderr and exits with status. */
     public noreturn error(string description, int status) const {
-        this.error(description);
-        exit(status);
+        error(description);
+        trustedExit(status);
     }
 
     package ParsedArgs parse(const(string[]) args, const(Program) program) const {
+        ptrdiff_t commandIndex = -1;
+
         if (!subcommands.empty()) {
-            auto index = args.countUntil!(a => !a.empty() && a.front() != '-');
+            commandIndex = args.countUntil!(a => !a.empty() && a.front() != '-');
             const terminator = args.countUntil("--");
-            if (terminator >= 0 && (index < 0 || terminator < index))
-                index = cast(size_t) terminator + 1 < args.length ? terminator + 1 : -1;
-            if (index >= 0) {
-                const(Command) cmd = findCommand(args[index]);
-                if (cmd is null)
-                    error("unknown command '" ~ args[index] ~ "'" ~ didYouMean(args[index], subcommands.map!(c => c.name()).array()), 2);
-                return cmd.parse(args[0..index] ~ args[index + 1..$], program);
+
+            if (terminator >= 0 && (commandIndex < 0 || terminator < commandIndex))
+                commandIndex = cast(size_t) terminator + 1 < args.length ? terminator + 1 : -1;
+        }
+
+        if (commandIndex >= 0) {
+            const(Command) cmd = findCommand(args[commandIndex]);
+
+            if (cmd is null) {
+                const commandPath = chain.map!(c => c.name()).array.join(" ");
+
+                const prefix = args[0..commandIndex];
+                for (size_t i = 0; i < prefix.length; ++i) {
+                    const arg = prefix[i];
+                    if (arg == "--")
+                        break;
+                    if (arg.empty() || arg.front() != '-')
+                        continue;
+                    if (program.versionOption() !is null && program.versionOption().matches(arg))
+                        continue;
+                    if (program.helpOption() !is null && program.helpOption().matches(arg))
+                        continue;
+
+                    const token = OptionToken(arg);
+                    const optName = token.name;
+                    const equalsIndex = token.equalsIndex;
+
+                    if (token.isCombined()) {
+                        foreach (shortArg; token.shortNames()) {
+                            if (findFlag(shortArg) is null && findOption(shortArg) is null)
+                                unknownOption(shortArg, program, commandPath, false);
+                        }
+                        continue;
+                    }
+
+                    if (findFlag(optName) !is null)
+                        continue;
+
+                    if (findOption(optName) !is null) {
+                        if (equalsIndex < 0 && i + 1 < prefix.length)
+                            ++i;
+                        continue;
+                    }
+
+                    unknownOption(optName, program, commandPath);
+                }
+
+                error(
+                    "unknown command '" ~ args[commandIndex] ~ "'" ~ didYouMean(args[commandIndex],
+                    subcommands.map!(c => c.name()).array()),
+                    2
+                );
             }
+
+            return cmd.parse(args[0..commandIndex] ~ args[commandIndex + 1..$], program);
         }
 
         ParsedArgs parsedArgs = new ParsedArgs(this, program);
@@ -413,136 +642,157 @@ public class Command {
 
         for (size_t i = 0; i < args.length; ++i) {
             string arg = args[i];
+
             if (!endOfOptions && arg == "--") {
                 endOfOptions = true;
                 continue;
             }
-            if (!endOfOptions && !arg.empty() && arg.front() == '-') {
-                if (program.versionOption() !is null && program.versionOption().matches(arg))
-                    exit(program.printVersion());
-                if (program.helpOption() !is null && program.helpOption().matches(arg))
-                    exit(printHelp());
-                    
-                const auto equalsIndex = arg.indexOf('=');
-                const string optName = equalsIndex >= 0 ? arg[0..equalsIndex] : arg;
 
-                if (optName.length > 2 && optName[0] == '-' && optName[1] != '-') {
-                    foreach (c; optName[1..$]) {
-                        const shortArg = "-" ~ c;
-                        const(Flag) f = findFlag(shortArg);
-                        if (f !is null) {
-                            parsedFlags[f] = parsedFlags.get(f, 0) + 1;
-                            continue;
-                        }
-                        const(Option) opt = findOption(shortArg);
-                        if (opt !is null)
-                            error("missing value for option '" ~ shortArg ~ "'", 2);
-                        program.error("unknown option '" ~ shortArg ~ "'", 2);
-                    }
-                    if (equalsIndex >= 0)
-                        error("unexpected '=' in combined short options '" ~ optName ~ "'", 2);
-                    continue;
-                }
+            if (endOfOptions || arg.empty() || arg.front() != '-') {
+                if (argIndex + 1 > arguments.length) {
+                    if (variadic.empty())
+                        error("unexpected argument '" ~ arg ~ "'", 2);
 
-                const(Flag) flag = findFlag(optName);
-                if (flag !is null) {
-                    if (equalsIndex >= 0)
-                        error("unexpected '=' for option '" ~ optName ~ "'", 2);
-                    parsedFlags[flag] = parsedFlags.get(flag, 0) + 1;
-                    continue;
-                }
-
-                const(Option) option = findOption(optName);
-                if (option !is null) {
-                    string value;
-                    if (equalsIndex >= 0)
-                        value = arg[equalsIndex + 1..$];
-                    else if (i + 1 < args.length)
-                        value = args[++i];
-                    else
-                        error("missing value for option '" ~ optName ~ "'", 2);
-                    validate("option '" ~ optName ~ "'", value, option.valueType);
-
-                    if (option in parsedOptions)
-                        parsedOptions[option] ~= value;
-                    else
-                        parsedOptions[option] = [value];
-                    continue;
-                }
-                else program.error(
-                    "unknown option '" ~ optName ~ "'"
-                    ~ (optName.startsWith("--") ? didYouMean(optName, longNames(program)) : ""),
-                    2
-                );
-            }
-
-            if (argIndex + 1 > arguments.length) {
-                if (!variadic.empty()) {
                     validate("argument '" ~ arguments[$ - 1].name ~ "'", arg, arguments[$ - 1].valueType);
                     variadic ~= arg;
                     continue;
                 }
-                error("unexpected argument '" ~ arg ~ "'", 2);
+
+                const(Argument) argument = arguments[argIndex++];
+                validate("argument '" ~ argument.name ~ "'", arg, argument.valueType);
+
+                if (argument.variadic)
+                    variadic ~= arg;
+                else
+                    parsedArgs.setArgument(argument, arg);
+
+                continue;
             }
 
-            const(Argument) argument = arguments[argIndex++];
-            validate("argument '" ~ argument.name ~ "'", arg, argument.valueType);
-            if (argument.variadic)
-                variadic ~= arg;
+            if (program.versionOption() !is null && program.versionOption().matches(arg))
+                trustedExit(program.printVersion());
+
+            if (program.helpOption() !is null && program.helpOption().matches(arg))
+                trustedExit(printHelp());
+
+            const token = OptionToken(arg);
+            const optName = token.name;
+            const equalsIndex = token.equalsIndex;
+
+            if (token.isCombined()) {
+                foreach (shortArg; token.shortNames()) {
+                    const(Flag) f = findFlag(shortArg);
+
+                    if (f !is null) {
+                        parsedFlags[f] = parsedFlags.get(f, 0) + 1;
+                        continue;
+                    }
+
+                    const(Option) opt = findOption(shortArg);
+
+                    if (opt !is null)
+                        error("missing value for option '" ~ shortArg ~ "'", 2);
+
+                    unknownOption(shortArg, program, suggest: false);
+                }
+
+                if (equalsIndex >= 0)
+                    error("unexpected '=' in combined short options '" ~ optName ~ "'", 2);
+
+                continue;
+            }
+
+            const(Flag) flag = findFlag(optName);
+
+            if (flag !is null) {
+                if (equalsIndex >= 0)
+                    error("unexpected '=' for option '" ~ optName ~ "'", 2);
+
+                parsedFlags[flag] = parsedFlags.get(flag, 0) + 1;
+                continue;
+            }
+
+            const(Option) option = findOption(optName);
+
+            if (option is null)
+                unknownOption(optName, program);
+
+            string value;
+
+            if (equalsIndex >= 0)
+                value = arg[equalsIndex + 1..$];
+            else if (i + 1 < args.length)
+                value = args[++i];
             else
-                parsedArgs.setArgument(argument, arg);
+                error("missing value for option '" ~ optName ~ "'", 2);
+
+            validate("option '" ~ optName ~ "'", value, option.valueType);
+
+            if (option in parsedOptions)
+                parsedOptions[option] ~= value;
+            else
+                parsedOptions[option] = [value];
         }
 
         if (!variadic.empty())
             parsedArgs.setArgumentList(variadic);
 
-        foreach (flag, count; parsedFlags) {
+        foreach (flag, count; parsedFlags)
             parsedArgs.setFlag(flag, count);
-        }
 
-        foreach (opt, value; parsedOptions) {
+        foreach (opt, value; parsedOptions)
             parsedArgs.setOption(opt, value);
-        }
 
         foreach (opt; options) {
-            if (parsedArgs.hasOption(opt)) continue;
-            if (opt.environmentVariable() !is null) {
-                const value = environment.get(opt.environmentVariable(), "");
-                if (!value.empty()) {
-                    validate("environment variable '" ~ opt.environmentVariable() ~ "'", value, opt.valueType);
-                    parsedArgs.setOption(opt, [value]);
-                    continue;
-                }
+            if (parsedArgs.hasOption(opt))
+                continue;
+
+            const value = opt.environmentVariable() !is null
+                ? environment.get(opt.environmentVariable(), "")
+                : "";
+
+            if (!value.empty()) {
+                validate("environment variable '" ~ opt.environmentVariable() ~ "'", value, opt.valueType);
+                parsedArgs.setOption(opt, [value]);
+                continue;
             }
+
             if (opt.required)
                 error("missing required option '" ~ opt.formattedName() ~ "'", 2);
+
             if (opt.defaultValue !is null)
                 parsedArgs.setOption(opt, [opt.defaultValue]);
         }
 
         foreach (arg; arguments) {
-            if (arg.variadic) {
-                if (parsedArgs.variadic !is null && !parsedArgs.variadic.empty())
+            if (!arg.variadic) {
+                if (parsedArgs.hasArgument(arg))
                     continue;
+
                 if (arg.required)
                     error("missing required argument '" ~ arg.name ~ "'", 2);
-                if (arg.defaultValue !is null)
-                    parsedArgs.setArgumentList([arg.defaultValue]);
-            }
-            else {
-                if (parsedArgs.hasArgument(arg)) continue;
-                if (arg.required)
-                    error("missing required argument '" ~ arg.name ~ "'", 2);
+
                 if (arg.defaultValue !is null)
                     parsedArgs.setArgument(arg, arg.defaultValue);
+
+                continue;
             }
+
+            if (parsedArgs.variadic !is null && !parsedArgs.variadic.empty())
+                continue;
+
+            if (arg.required)
+                error("missing required argument '" ~ arg.name ~ "'", 2);
+
+            if (arg.defaultValue !is null)
+                parsedArgs.setArgumentList([arg.defaultValue]);
         }
 
         return parsedArgs;
     }
 
-    public int run(const(string[]) args, const(Program) program) const {
+    public int run(const(string[]) args, const(Program) program) const @system {
         auto parsed = parse(args, program);
-        return parsed.command.actionDg(parsed);
+        return parsed.command.action_(parsed);
     }
 }

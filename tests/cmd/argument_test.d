@@ -8,12 +8,14 @@ import cmd.ansi;
 import cmd.argument;
 import cmd.value_type;
 
+@("Reject invalid constructor arguments")
 unittest {
     expect({ new Argument("", true, false, "d"); }).to.throwException!AssertError;
     expect({ new Argument("input", true, false, "d", "x"); }).to.throwException!AssertError;
     expect({ new Argument("input", true, true, "d", "x"); }).to.throwException!AssertError;
 }
 
+@("Parse a required argument")
 unittest {
     auto argument = Argument.fromString("<input>", "Input file");
     expect(argument.name).to.equal("input");
@@ -23,6 +25,7 @@ unittest {
     expect(argument.defaultValue).to.beNull;
 }
 
+@("Parse an optional argument")
 unittest {
     auto argument = Argument.fromString("[output]", "Output file");
     expect(argument.name).to.equal("output");
@@ -30,6 +33,7 @@ unittest {
     expect(argument.variadic).to.equal(false);
 }
 
+@("Parse required and optional variadic arguments")
 unittest {
     auto required = Argument.fromString("<files...>", "d");
     expect(required.name).to.equal("files");
@@ -42,6 +46,7 @@ unittest {
     expect(optional.variadic).to.equal(true);
 }
 
+@("Store optional and variadic defaults")
 unittest {
     auto argument = Argument.fromString("[output]", "d", "out.txt");
     expect(argument.defaultValue).to.equal("out.txt");
@@ -50,6 +55,7 @@ unittest {
     expect(variadic.defaultValue).to.equal("a.txt");
 }
 
+@("Trim whitespace from argument definitions")
 unittest {
     expect(Argument.fromString("< name >", "d").name).to.equal("name");
     expect(Argument.fromString("<files ...>", "d").name).to.equal("files");
@@ -57,6 +63,7 @@ unittest {
     expect(Argument.fromString("[ name ]", "d").name).to.equal("name");
 }
 
+@("Reject invalid argument definitions")
 unittest {
     expect({ Argument.fromString("", "d"); }).to.throwException!AssertError;
     expect({ Argument.fromString("input", "d"); }).to.throwException!AssertError;
@@ -71,28 +78,31 @@ unittest {
     expect({ Argument.fromString("<files...>", "d", "x"); }).to.throwException!AssertError;
 }
 
+@("Format required, optional and variadic names")
 unittest {
     expect(Argument.fromString("<input>", "d").formattedName()).to.equal("<input>");
     expect(Argument.fromString("[output]", "d").formattedName()).to.equal("[output]");
     expect(Argument.fromString("<files...>", "d").formattedName()).to.equal("<files...>");
     expect(Argument.fromString("[files...]", "d").formattedName()).to.equal("[files...]");
-    expect(Argument.fromString("<input>", "d").formattedName(false)).to.equal("<input>");
+    expect(Argument.fromString("<input>", "d").formattedName!false()).to.equal("<input>");
 }
 
+@("Format argument names with ANSI styling")
 unittest {
-    auto required = Argument.fromString("<input>", "d").formattedName(true);
+    auto required = Argument.fromString("<input>", "d").formattedName!true();
     expect(required.stripAnsi()).to.equal("<input>");
 
-    auto optional = Argument.fromString("[output]", "d").formattedName(true);
+    auto optional = Argument.fromString("[output]", "d").formattedName!true();
     expect(optional.stripAnsi()).to.equal("[output]");
 
-    auto variadic = Argument.fromString("<files...>", "d").formattedName(true);
+    auto variadic = Argument.fromString("<files...>", "d").formattedName!true();
     expect(variadic.stripAnsi()).to.equal("<files...>");
 
-    auto optionalVariadic = Argument.fromString("[files...]", "d").formattedName(true);
+    auto optionalVariadic = Argument.fromString("[files...]", "d").formattedName!true();
     expect(optionalVariadic.stripAnsi()).to.equal("[files...]");
 }
 
+@("Validate typed argument defaults")
 unittest {
     auto integer = ValueType.fromString("int");
     auto choice = ValueType.fromString("json|yaml");
@@ -103,6 +113,7 @@ unittest {
     expect({ new Argument("format", false, true, "d", "yaml", choice); }).to.not.throwException!AssertError;
 }
 
+@("Parse built-in argument value types")
 unittest {
     expect(Argument.fromString("<name>", "d").valueType.kind).to.equal(ValueType.Kind.text);
     expect(Argument.fromString("<name:string>", "d").valueType.kind).to.equal(ValueType.Kind.text);
@@ -110,6 +121,7 @@ unittest {
     expect(Argument.fromString("<root:dir>", "d").valueType.kind).to.equal(ValueType.Kind.dir);
 }
 
+@("Parse a required integer argument")
 unittest {
     auto argument = Argument.fromString("<count:int>", "Count");
     expect(argument.name).to.equal("count");
@@ -118,6 +130,7 @@ unittest {
     expect(argument.valueType.kind).to.equal(ValueType.Kind.integer);
 }
 
+@("Parse typed variadic arguments")
 unittest {
     auto argument = Argument.fromString("[ids:int...]", "Ids");
     expect(argument.name).to.equal("ids");
@@ -131,6 +144,7 @@ unittest {
     expect(files.valueType.kind).to.equal(ValueType.Kind.file);
 }
 
+@("Parse choice arguments")
 unittest {
     auto argument = Argument.fromString("<format:json|yaml>", "Format");
     expect(argument.name).to.equal("format");
@@ -138,6 +152,7 @@ unittest {
     expect(argument.valueType.choices).to.equal(["json", "yaml"]);
 }
 
+@("Trim whitespace around types and variadic markers")
 unittest {
     auto spaced = Argument.fromString("< count : int >", "d");
     expect(spaced.name).to.equal("count");
@@ -149,6 +164,7 @@ unittest {
     expect(variadic.valueType.kind).to.equal(ValueType.Kind.integer);
 }
 
+@("Reject invalid types and typed defaults")
 unittest {
     expect({ Argument.fromString("<x:float>", "d"); }).to.throwException!AssertError;
     expect({ Argument.fromString("<:int>", "d"); }).to.throwException!AssertError;
@@ -157,6 +173,7 @@ unittest {
     expect({ Argument.fromString("[x:int]", "d", "5"); }).to.not.throwException!AssertError;
 }
 
+@("Format typed argument names and choices")
 unittest {
     expect(Argument.fromString("<count:int>", "d").formattedName()).to.equal("<count>");
     expect(Argument.fromString("[path:file]", "d").formattedName()).to.equal("[path]");
@@ -165,12 +182,14 @@ unittest {
     expect(Argument.fromString("<format:json|yaml...>", "d").formattedName()).to.equal("<json|yaml...>");
 }
 
+@("Format typed argument names with ANSI styling")
 unittest {
-    expect(Argument.fromString("<count:int>", "d").formattedName(true).stripAnsi()).to.equal("<count>");
-    expect(Argument.fromString("[ids:int...]", "d").formattedName(true).stripAnsi()).to.equal("[ids...]");
-    expect(Argument.fromString("<format:json|yaml>", "d").formattedName(true).stripAnsi()).to.equal("<json|yaml>");
+    expect(Argument.fromString("<count:int>", "d").formattedName!true().stripAnsi()).to.equal("<count>");
+    expect(Argument.fromString("[ids:int...]", "d").formattedName!true().stripAnsi()).to.equal("[ids...]");
+    expect(Argument.fromString("<format:json|yaml>", "d").formattedName!true().stripAnsi()).to.equal("<json|yaml>");
 }
 
+@("Register and invoke an argument completer")
 unittest {
     auto argument = Argument.fromString("<input>", "Input file");
     expect(argument.hasCompleter()).to.equal(false);
@@ -179,6 +198,7 @@ unittest {
     expect(argument.complete("")).to.equal(["a", "b"]);
 }
 
+@("Keep validation independent of argument completion")
 unittest {
     auto argument = Argument.fromString("<kind:x|y>", "Kind").completer((prefix) => ["z"]);
     expect(argument.valueType.accepts("x")).to.equal(true);
@@ -186,6 +206,7 @@ unittest {
     expect(argument.complete("")).to.equal(["z"]);
 }
 
+@("Pass prefixes to argument completers")
 unittest {
     auto argument = Argument.fromString("<input>", "Input file").completer((prefix) => [prefix ~ "!"]);
     expect(argument.complete("ab")).to.equal(["ab!"]);

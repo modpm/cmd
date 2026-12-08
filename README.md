@@ -104,6 +104,8 @@ program.add(Option.fromString("-r, --registry <name>", "Registry").env("MYAPP_RE
 
 Please see the API reference page for [`ParsedArgs`](https://modpm.github.io/cmd/cmd.parsed_args.ParsedArgs.html).
 
+`option()` and `optionList()` require the option to be present in the parsed arguments. Use `hasOption()` before accessing an optional option that may be absent. Violating this precondition is a programming error, not a recoverable exception; contract checks may be disabled in release builds.
+
 ```d
 // Get option value (first occurrence)
 const string target = args.option("target");
@@ -154,6 +156,9 @@ new Program("search")
 ```
 
 ### Accessing Arguments
+
+`argument()` and `argumentList()` require the argument to be present in the parsed arguments. Use `hasArgument()` before accessing an optional argument, including a variadic argument with no values. The same precondition rules as for options apply.
+
 ```d
 const string inputFile = args.argument("input");
 
@@ -294,11 +299,11 @@ void main(string[] args)
 
 ## Built-in Help Command
 
-Enable `help` as a subcommand using [`HelpCommand`](https://modpm.github.io/cmd/cmd.help_command.HelpCommand.html):
+Enable `help` as a subcommand using [`HelpCommand`](https://modpm.github.io/cmd/cmd.commands.help.HelpCommand.html):
 
 ```d
 // …
-import cmd.help_command;
+import cmd.commands.help;
 
 new Program("myapp")
     .description("My CLI application")
@@ -317,11 +322,11 @@ myapp help deploy  # Show help for deploy command
 
 ## Shell Completion
 
-Add [`CompletionCommand`](https://modpm.github.io/cmd/cmd.completion_command.CompletionCommand.html) to provide a `completion` command that generates completion scripts:
+Add [`CompletionCommand`](https://modpm.github.io/cmd/cmd.commands.completion.CompletionCommand.html) to provide a `completion` command that generates completion scripts:
 
 ```d
 // …
-import cmd.completion_command;
+import cmd.commands.completion;
 
 new Program("myapp")
     .command(new CompletionCommand())

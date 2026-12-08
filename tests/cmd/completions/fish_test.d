@@ -1,15 +1,16 @@
-module cmd.fish_completion_test;
+module cmd.completions.fish_test;
 
 import std.algorithm : count;
 
 import fluent.asserts;
 
-import cmd.fish_completion;
 import cmd.argument;
+import cmd.completions.fish;
 import cmd.option;
 import cmd.program;
 import cmd.test_support;
 
+@("Generate and register a complete Fish script")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script).to.startWith("# fish completion for my-app\n");
@@ -18,12 +19,14 @@ unittest {
         expect(script).to.not.contain(placeholder);
 }
 
+@("Sanitise program names for Fish functions")
 unittest {
     auto script = FishCompletion.generate(new TestProgram("my.app-2").command(new TestCommand("go")));
     expect(script).to.contain("function __my_app_2_load");
     expect(script).to.contain("complete -c 'my.app-2' -f -a '(__my_app_2)'");
 }
 
+@("Generate completion data for the command hierarchy")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script).to.contain("case ''\n            printf '%s\\t%s\\t%s\\n' s 'serve'");
@@ -34,6 +37,7 @@ unittest {
     expect(script).to.contain("case 'remote rm'\n");
 }
 
+@("Include global help and version flags")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script.count(`printf '%s\t%s\t%s\n' f '--help' 'Show help'`)).to.equal(5);
@@ -41,6 +45,7 @@ unittest {
     expect(script.count(`printf '%s\t%s\t%s\n' f '--version' 'Show version'`)).to.equal(5);
 }
 
+@("Generate local flag and option entries")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script).to.contain(`printf '%s\t%s\t%s\n' f '-v' 'Verbose'`);
@@ -50,12 +55,14 @@ unittest {
     expect(script).to.contain(`printf '%s\t%s\t%s\n' o '--format' 'Output format'`);
 }
 
+@("Omit unconfigured global flags")
 unittest {
     auto script = FishCompletion.generate(new TestProgram("app").option("-x, --xx", "d").command(new TestCommand("go")));
     expect(script).to.not.contain("f '--help'");
     expect(script).to.not.contain("f '--version'");
 }
 
+@("Generate typed option completion rules")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script).to.contain("case 'serve:--format'\n            printf '%s\\n' words 'json' 'yaml'\n");
@@ -66,12 +73,14 @@ unittest {
     expect(script).to.not.contain("'serve:--name'");
 }
 
+@("Complete file options through either alias")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go")
         .option("-f, --file [path:file]", "File"));
     expect(FishCompletion.generate(program)).to.contain("case 'go:-f' 'go:--file'\n            echo file\n");
 }
 
+@("Generate positional argument completion rules")
 unittest {
     auto script = FishCompletion.generate(completionProgram());
     expect(script).to.contain(
@@ -83,22 +92,26 @@ unittest {
     expect(script).to.not.contain("case 'remote add'\n            switch");
 }
 
+@("Complete variadic file arguments")
 unittest {
     auto program = new TestProgram("app").argument("<files:file...>", "Files");
     expect(FishCompletion.generate(program)).to.contain(
         "case ''\n            switch $argv[2]\n                case '*'\n                    echo file\n");
 }
 
+@("Quote choices containing spaces")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go").argument("<kind:a b|c>", "Kind"));
     expect(FishCompletion.generate(program)).to.contain("printf '%s\\n' words 'a b' 'c'");
 }
 
+@("Escape backslashes in descriptions")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("go").description("back\\slash"));
     expect(FishCompletion.generate(program)).to.contain(`s 'go' 'back\\slash'`);
 }
 
+@("Generate dynamic option and argument completers")
 unittest {
     auto program = new TestProgram("app").command(new TestCommand("install")
         .add(Option.fromString("-r, --registry <name>", "Registry").completer((prefix) => ["npm"]))
@@ -112,6 +125,7 @@ unittest {
     expect(script).to.not.contain("words 'a' 'b'");
 }
 
+@("Omit dynamic completion without custom completers")
 unittest {
     expect(FishCompletion.generate(completionProgram())).to.not.contain("dynamic '");
 }

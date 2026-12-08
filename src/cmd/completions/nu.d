@@ -1,4 +1,4 @@
-module cmd.nu_completion;
+module cmd.completions.nu;
 
 import std.algorithm;
 import std.array;
@@ -11,15 +11,8 @@ import cmd.flag;
 import cmd.program;
 import cmd.value_type;
 
-/** Generator of nushell completion scripts. */
-package final class NuCompletion {
-    /**
-     * Generates a nushell completion script for the program and all its subcommands.
-     *
-     * Params:
-     *   program = Program to generate the script for.
-     */
-    package static string generate(const(Program) program) {
+package(cmd) final class NuCompletion {
+    package(cmd) static string generate(const(Program) program) {
         string quote(string text) {
             return "\"" ~ text.replace("\\", "\\\\").replace("\"", "\\\"") ~ "\"";
         }

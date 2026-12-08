@@ -6,6 +6,7 @@ import fluent.asserts;
 
 import cmd.flag;
 
+@("Reject invalid flag constructor names")
 unittest {
     expect({ new Flag(null, null, "d"); }).to.throwException!AssertError;
     expect({ new Flag("ab", "verbose", "d"); }).to.throwException!AssertError;
@@ -14,6 +15,7 @@ unittest {
     expect({ new Flag(null, "", "d"); }).to.throwException!AssertError;
 }
 
+@("Parse a short and long flag name")
 unittest {
     auto flag = Flag.fromString("-v, --verbose", "Verbose output");
     expect(flag.shortName).to.equal("v");
@@ -21,6 +23,7 @@ unittest {
     expect(flag.description).to.equal("Verbose output");
 }
 
+@("Parse flags with a single name")
 unittest {
     auto onlyLong = Flag.fromString("--verbose", "d");
     expect(onlyLong.shortName).to.beNull;
@@ -31,6 +34,7 @@ unittest {
     expect(onlyShort.longName).to.beNull;
 }
 
+@("Accept reordered names and whitespace around commas")
 unittest {
     foreach (format; ["--verbose, -v", "-v,--verbose", "  -v ,  --verbose  ", "  --verbose,-v  "]) {
         auto flag = Flag.fromString(format, "d");
@@ -39,11 +43,25 @@ unittest {
     }
 }
 
+@("Reject malformed flag definitions")
 unittest {
     expect({ Flag.fromString("-a, -b, --c", "d"); }).to.throwException!AssertError;
     expect({ Flag.fromString("-a,-b,-c,-d", "d"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("--ver bose", "d"); }).to.throwException!AssertError;
+    expect({ Flag.fromString("a", "d"); }).to.throwException!AssertError;
 }
 
+@("Reject multiple short names in a flag definition")
+unittest {
+    expect({ Flag.fromString("-a, -b", "d"); }).to.throwException!AssertError;
+}
+
+@("Reject multiple long names in a flag definition")
+unittest {
+    expect({ Flag.fromString("--first, --second", "d"); }).to.throwException!AssertError;
+}
+
+@("Format a flag with both names")
 unittest {
     auto both = new Flag("v", "verbose", "d");
     expect(both.formattedName()).to.equal("-v, --verbose");
@@ -51,12 +69,14 @@ unittest {
     expect(both.formattedName(false)).to.equal("-v, --verbose");
 }
 
+@("Format a short-only flag")
 unittest {
     auto onlyShort = new Flag("v", null, "d");
     expect(onlyShort.formattedName()).to.equal("-v");
     expect(onlyShort.formattedName(true)).to.equal("-v");
 }
 
+@("Format and align a long-only flag")
 unittest {
     auto onlyLong = new Flag(null, "verbose", "d");
     expect(onlyLong.formattedName()).to.equal("--verbose");
@@ -64,6 +84,7 @@ unittest {
     expect(onlyLong.formattedName(true)).to.equal("    --verbose");
 }
 
+@("Match prefixed and unprefixed flag names")
 unittest {
     auto flag = new Flag("v", "verbose", "d");
     expect(flag.matches("--verbose")).to.equal(true);
@@ -72,6 +93,7 @@ unittest {
     expect(flag.matches("v")).to.equal(true);
 }
 
+@("Reject incorrect prefixes and absent names")
 unittest {
     auto flag = new Flag("v", "verbose", "d");
     expect(flag.matches("--v")).to.equal(false);
@@ -85,6 +107,7 @@ unittest {
     expect(flag.matches(null)).to.equal(false);
 }
 
+@("Match only valid names for long-only flags")
 unittest {
     auto onlyLong = new Flag(null, "verbose", "d");
     expect(onlyLong.matches("--verbose")).to.equal(true);
@@ -95,6 +118,7 @@ unittest {
     expect(onlyLong.matches(null)).to.equal(false);
 }
 
+@("Match only valid names for short-only flags")
 unittest {
     auto onlyShort = new Flag("v", null, "d");
     expect(onlyShort.matches("-v")).to.equal(true);
@@ -105,6 +129,7 @@ unittest {
     expect(onlyShort.matches(null)).to.equal(false);
 }
 
+@("Compare flags by name rather than description")
 unittest {
     auto a = new Flag("v", "verbose", "one");
     auto b = new Flag("v", "verbose", "two");
@@ -120,6 +145,7 @@ unittest {
     expect(a.opEquals(new Object())).to.equal(false);
 }
 
+@("Use equivalent flags as associative array keys")
 unittest {
     auto a = new Flag("v", "verbose", "one");
     auto b = new Flag("v", "verbose", "two");

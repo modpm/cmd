@@ -6,48 +6,49 @@ import cmd.ansi;
 import cmd.value_type;
 
 /** Represents a command-line argument. */
-public class Argument {
+public @safe class Argument {
     /** Name of the argument. */
-    public const string name;
+    public immutable string name;
 
     /** Description of the argument. */
-    public const string description;
+    public immutable string description;
 
     /** Whether the argument is required. */
-    public const bool required;
+    public immutable bool required;
 
     /** Whether the argument accepts multiple values. */
-    public const bool variadic;
+    public immutable bool variadic;
 
     /** Default value of the argument, or `null`. */
-    public const string defaultValue;
+    public immutable string defaultValue;
 
     /** Type of the argument value. */
-    public const ValueType valueType;
+    public immutable ValueType valueType;
 
-    private string[] delegate(string) completerDg;
+    private string[] delegate(string) @system completer_;
 
     /**
      * Constructs an argument.
      *
      * Params:
-     *   name = Name of the argument, must be non-empty.
+     *   name = Name of the argument.
      *   required = Whether the argument is required.
      *   variadic = Whether the argument accepts multiple values.
      *   description = Description of the argument.
      *   defaultValue = Default value, or `null`.
      *   valueType = Type of the argument value.
-     *
-     * Throws:
-     *   AssertError if name is empty, if argument is required and default value is not `null`, or if the default
-     *   value is not valid for the value type.
      */
-    public this(string name, bool required, bool variadic, string description, string defaultValue = null,
-        ValueType valueType = ValueType.init) @safe {
-        assert(!name.empty(), "Argument name must be non-empty");
-        if (required)
-            assert(defaultValue is null, "Required argument cannot have a default value");
-        assert(defaultValue is null || valueType.accepts(defaultValue), "Default value does not match the value type");
+    public this(
+        string name,
+        bool required,
+        bool variadic,
+        string description,
+        string defaultValue = null,
+        ValueType valueType = ValueType.init,
+    ) pure nothrow @nogc
+    in (!required || defaultValue is null, "Required argument cannot have a default value")
+    in (defaultValue is null || valueType.accepts(defaultValue), "Default value does not match the value type")
+    in (!name.empty(), "Argument name must be non-empty") {
         this.name = name;
         this.required = required;
         this.variadic = variadic;
@@ -67,11 +68,8 @@ public class Argument {
      *   format = Formatted string.
      *   description = Description of the argument.
      *   defaultValue = Default value, or `null`.
-     *
-     * Throws:
-     *   AssertError if format is not enclosed in `<>` or `[]`, or if the value type is unknown.
      */
-    public static Argument fromString(string format, string description, string defaultValue = null) @safe {
+    public static Argument fromString(string format, string description, string defaultValue = null) pure nothrow {
         assert(
             (format.startsWith("<") && format.endsWith(">"))
             || (format.startsWith("[") && format.endsWith("]")),
@@ -101,17 +99,17 @@ public class Argument {
      *   source = Function receiving the typed prefix of the value and returning the suggestions. The shell filters
      *            them by the prefix, so returning more than the matching ones is fine.
      */
-    public Argument completer(string[] delegate(string prefix) source) nothrow @safe {
-        this.completerDg = source;
+    public Argument completer(string[] delegate(string prefix) @system source) pure nothrow @nogc {
+        completer_ = source;
         return this;
     }
 
-    package bool hasCompleter() const nothrow @safe {
-        return completerDg !is null;
+    package(cmd) bool hasCompleter() const pure nothrow @nogc {
+        return completer_ !is null;
     }
 
-    package string[] complete(string prefix) const {
-        return completerDg(prefix);
+    package(cmd) string[] complete(string prefix) const @system in (hasCompleter()) {
+        return completer_(prefix);
     }
 
     /**
@@ -120,12 +118,14 @@ public class Argument {
      * Params:
      *   colors = Whether to use colors.
      */
-    public string formattedName(bool colors = false) const nothrow @safe {
-        const auto namePart = valueType.label(name, colors) ~ (variadic ? (colors ? "...".dim() : "...") : "");
-        if (colors)
+    public string formattedName(bool colors = false)() const nothrow {
+        immutable namePart = valueType.label!colors(name) ~ (variadic ? (colors ? "...".dim() : "...") : "");
+
+        static if (colors)
             return required
                 ? "<".brightBlack() ~ namePart ~ ">".brightBlack()
                 : "[".brightBlack() ~ namePart ~ "]".brightBlack();
-        return required ? "<" ~ namePart ~ ">" : "[" ~ namePart ~ "]";
+        else
+            return required ? "<" ~ namePart ~ ">" : "[" ~ namePart ~ "]";
     }
 }

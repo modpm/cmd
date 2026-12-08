@@ -22,4 +22,4 @@ jobs:
           compiler: dmd
 
       - name: Run tests
-        run: dub test
+        run: dub test -- --threads 1
